@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const sceneCanvas = document.getElementById('scene');
+  let sceneCanvas = document.getElementById('scene');
   const flowCanvas = document.getElementById('messageFlow');
   const flow = flowCanvas.getContext('2d');
   const stage = document.getElementById('stage');
@@ -275,8 +275,16 @@
   window.addEventListener('resize', resize);
 
   try {
-    renderer = new window.TreeParticleScene(sceneCanvas);
-    if (!renderer.available) throw new Error('WebGL is unavailable');
+    try {
+      renderer = new window.TreeParticleScene(sceneCanvas);
+    } catch (webglError) {
+      console.warn('WebGL renderer unavailable:', webglError);
+      const replacement = sceneCanvas.cloneNode(false);
+      sceneCanvas.replaceWith(replacement);
+      sceneCanvas = replacement;
+    }
+    if (!renderer?.available) renderer = new window.CanvasParticleScene(sceneCanvas);
+    if (!renderer.available) throw new Error('Canvas renderer is unavailable');
     resize();
     if (isShared) startWish(sharedWish);
     requestAnimationFrame(frame);
