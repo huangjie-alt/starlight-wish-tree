@@ -21,12 +21,6 @@
   const TAU = Math.PI * 2;
   const palette = ['#fff7fb', '#ffd8eb', '#ffa9d0', '#efd0ff', '#ffe9f1', '#fffdf9'];
   const treePalette = ['#fffafd', '#fff1f7', '#ffdfed', '#ffc4df', '#f8a7cf', '#eed4ff'];
-  const wishPalette = [
-    ['#fff4b3', '#ffc247', '#ff7957'],
-    ['#ffe2ef', '#ff86b8', '#e954a8'],
-    ['#f1ffd0', '#b9ed66', '#5bceaa'],
-    ['#f1dcff', '#b18cff', '#836cff']
-  ];
   let width = 1280;
   let height = 720;
   let effectSize = 720;
@@ -100,6 +94,43 @@
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const smooth = (a, b, x) => { const v = clamp((x - a) / (b - a)); return v * v * (3 - 2 * v); };
   const mix = (a, b, v) => a + (b - a) * v;
+  const helixArc = [0];
+  let helixLength = 0;
+  let previousHelixPoint = null;
+  for (let i = 0; i <= 520; i++) {
+    const u = i / 520;
+    const a = u * TAU * 4.35;
+    const r = (2.5 * Math.pow(1 - u, .88) + .025) *
+      (1 + .045 * Math.sin(u * TAU * 5.2));
+    const p = [r * Math.cos(a), mix(-3.28, 2.32, u), r * Math.sin(a)];
+    if (previousHelixPoint) helixLength += Math.hypot(
+      p[0] - previousHelixPoint[0], p[1] - previousHelixPoint[1],
+      p[2] - previousHelixPoint[2]);
+    if (i) helixArc.push(helixLength);
+    previousHelixPoint = p;
+  }
+
+  function helixU(distance) {
+    const position = ((distance % helixLength) + helixLength) % helixLength;
+    let low = 0, high = helixArc.length - 1;
+    while (high - low > 1) {
+      const mid = (low + high) >> 1;
+      if (helixArc[mid] < position) low = mid;
+      else high = mid;
+    }
+    return (low + (position - helixArc[low]) /
+      (helixArc[high] - helixArc[low])) / 520;
+  }
+
+  function wishPoint(x, y, z, yaw, cam) {
+    const angle = yaw + pointerX * .09;
+    const scale = effectSize * 1.55 / cam;
+    return {
+      x: width * .5 + (x * Math.cos(angle) - z * Math.sin(angle)) * scale +
+        pointerX * effectSize * .012,
+      y: height * .5 - y * scale + pointerY * effectSize * .012
+    };
+  }
 
   function resize() {
     const rect = stage.getBoundingClientRect();
@@ -148,29 +179,41 @@
 
   function glyph(char, x, y, size, alpha, index, t) {
     if (!char.trim() || x < -size || x > width + size || y < -size || y > height + size || alpha <= 0) return;
-    const colors = wishPalette[index % wishPalette.length];
     const shimmer = .5 + .5 * Math.sin(t * 2.8 + index * 1.7);
-    const fill = ctx.createLinearGradient(x - size * .45, y - size * .55,
-      x + size * .45, y + size * .55);
-    fill.addColorStop(0, colors[0]);
-    fill.addColorStop(.48, colors[1]);
-    fill.addColorStop(1, colors[2]);
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = Math.min(1, alpha);
-    ctx.font = `800 ${size}px "Microsoft YaHei", "PingFang SC", sans-serif`;
+    ctx.translate(x, y);
+    ctx.scale(.9, 1.12);
+    const fill = ctx.createLinearGradient(0, -size * .62, 0, size * .62);
+    fill.addColorStop(0, '#ffffff');
+    fill.addColorStop(.38, '#e5fffa');
+    fill.addColorStop(.72, '#a7dce0');
+    fill.addColorStop(1, '#f3ffff');
+    ctx.font = `${size}px "WishFantasy", "KaiTi", "STKaiti", serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(3.5, size * .22);
-    ctx.strokeStyle = 'rgba(3, 7, 24, .96)';
-    ctx.shadowColor = 'rgba(0, 0, 0, .9)';
-    ctx.shadowBlur = size * .42;
-    ctx.strokeText(char, x, y);
-    ctx.shadowColor = colors[1];
-    ctx.shadowBlur = size * (.24 + shimmer * .16);
+    ctx.lineWidth = Math.max(2.1, size * .11);
+    ctx.strokeStyle = 'rgba(4, 21, 34, .94)';
+    ctx.shadowColor = 'rgba(3, 22, 33, .95)';
+    ctx.shadowBlur = size * .44;
+    ctx.strokeText(char, 0, 0);
+    ctx.shadowColor = '#a6fbf4';
+    ctx.shadowBlur = size * (.3 + shimmer * .17);
     ctx.fillStyle = fill;
-    ctx.fillText(char, x, y);
+    ctx.fillText(char, 0, 0);
+    if (index % 4 === 0) {
+      const starX = size * .32, starY = -size * .47;
+      const ray = size * (.055 + shimmer * .025);
+      ctx.shadowBlur = size * .2;
+      ctx.strokeStyle = 'rgba(241,255,252,.88)';
+      ctx.lineWidth = Math.max(.7, size * .025);
+      ctx.beginPath();
+      ctx.moveTo(starX - ray, starY); ctx.lineTo(starX + ray, starY);
+      ctx.moveTo(starX, starY - ray); ctx.lineTo(starX, starY + ray);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -384,21 +427,48 @@
   }
 
   function giftAtBase(cam, yaw, alpha) {
-    const base = point(0, -3.46, 0, cam, yaw);
-    const size = effectSize * .025 * (11 / cam);
-    glow(base.x, base.y, size * 5.5, '#f89fc7', alpha * .16);
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = '#f7c1d8';
-    ctx.fillRect(base.x - size * .7, base.y - size * .2, size * 1.4, size * .95);
-    ctx.fillStyle = '#fff2f6';
-    ctx.fillRect(base.x - size * .82, base.y - size * .38, size * 1.64, size * .3);
-    ctx.fillStyle = '#d9619b';
-    ctx.fillRect(base.x - size * .13, base.y - size * .38, size * .26, size * 1.13);
-    ctx.beginPath();
-    ctx.ellipse(base.x - size * .28, base.y - size * .58, size * .3, size * .16, -.4, 0, TAU);
-    ctx.ellipse(base.x + size * .28, base.y - size * .58, size * .3, size * .16, .4, 0, TAU);
-    ctx.strokeStyle = '#ffdce9'; ctx.lineWidth = Math.max(1, size * .16); ctx.stroke();
-    ctx.globalAlpha = 1;
+    const boxes = [
+      { x: -1.72, z: -.12, y: -3.68, scale: .7, front: '#b8d7ce', side: '#6f9e9d', lid: '#e6f5ec', ribbon: '#f7e6a9' },
+      { x: 1.64, z: .16, y: -3.72, scale: .82, front: '#b9a3d7', side: '#80679f', lid: '#e2d4f4', ribbon: '#f9e1b6' },
+      { x: -.65, z: .52, y: -3.9, scale: 1.07, front: '#d4729c', side: '#9a3e6f', lid: '#f2a8c7', ribbon: '#fff1d5' },
+      { x: .7, z: .78, y: -3.98, scale: 1.17, front: '#dba779', side: '#a46c52', lid: '#f6d0a5', ribbon: '#fff5dc' }
+    ];
+    for (const box of boxes) {
+      const p = point(box.x, box.y, box.z, cam, yaw);
+      const s = effectSize * .047 * box.scale * (11 / p.depth);
+      const w = s * 1.3, h = s * 1.02, side = s * .25;
+      glow(p.x, p.y - h * .3, s * 2.5, box.front, alpha * .12);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.shadowColor = box.front;
+      ctx.shadowBlur = s * .48;
+      ctx.fillStyle = box.side;
+      ctx.beginPath();
+      ctx.moveTo(p.x + w / 2, p.y - h);
+      ctx.lineTo(p.x + w / 2 + side, p.y - h - side * .35);
+      ctx.lineTo(p.x + w / 2 + side, p.y - side * .35);
+      ctx.lineTo(p.x + w / 2, p.y);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = box.front;
+      ctx.fillRect(p.x - w / 2, p.y - h, w, h);
+      ctx.fillStyle = box.lid;
+      ctx.fillRect(p.x - w * .56, p.y - h - s * .14, w * 1.12, s * .23);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = box.ribbon;
+      ctx.fillRect(p.x - w * .105, p.y - h - s * .14, w * .21, h + s * .14);
+      ctx.fillRect(p.x - w * .56, p.y - h * .48, w * 1.12, s * .12);
+      ctx.strokeStyle = box.ribbon;
+      ctx.lineWidth = Math.max(1, s * .115);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - h - s * .13);
+      ctx.bezierCurveTo(p.x - s * .74, p.y - h - s * .56,
+        p.x - s * .86, p.y - h + s * .2, p.x, p.y - h - s * .13);
+      ctx.bezierCurveTo(p.x + s * .74, p.y - h - s * .56,
+        p.x + s * .86, p.y - h + s * .2, p.x, p.y - h - s * .13);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function tree(t) {
@@ -446,39 +516,37 @@
     if (form > .8) giftAtBase(cam, yaw, alpha * smooth(.8, 1, form));
   }
 
-  function drawWish(t, frontLayer) {
+  function drawWish(t) {
     if (!letters.length || t < 3.2) return;
-    const rowSize = 15;
-    const rows = Math.ceil(letters.length / rowSize);
     const intoTree = smooth(7.2, 10.5, t);
     const reveal = smooth(3.2, 4.1, t);
     const yaw = -.12 + (t - 8) * .18;
     const cam = mix(13.5, 10.8, smooth(7.2, 11.5, t));
+    const spacing = Math.min(.72, (helixLength - 1) / letters.length);
+    const anchor = helixArc[Math.round(520 * .29)] + (t - 12.5) * .95;
     for (let i = 0; i < letters.length; i++) {
-      const row = Math.floor(i / rowSize);
-      const slot = i % rowSize;
-      const rowLength = Math.min(rowSize, letters.length - row * rowSize);
-      const travel = (slot + .5) / rowLength + Math.max(0, t - 3.2) * .055 + row * .11;
-      const u = travel - Math.floor(travel);
-      const edgeFade = smooth(0, .08, u) * (1 - smooth(.92, 1, u));
-      const flow = point(mix(-5.4, 5.4, u), (row - (rows - 1) / 2) * .88 +
-        Math.sin(u * TAU * 1.25 + t * .5 + row * .7) * .55,
-        Math.cos(u * TAU + row * .8 + t * .3) * .75, 12.4, t * .07, -.31);
+      const travel = (i + .5) / letters.length + Math.max(0, t - 3.2) * .055;
+      const flowU = travel - Math.floor(travel);
+      const edgeFade = smooth(0, .08, flowU) * (1 - smooth(.92, 1, flowU));
+      const flow = point(mix(-5.4, 5.4, flowU),
+        Math.sin(flowU * TAU * 1.25 + t * .5) * .55,
+        Math.cos(flowU * TAU + t * .3) * .75, 12.4, t * .07, -.31);
 
-      const level = rows === 1 ? .52 : mix(.19, .78, row / (rows - 1));
-      const y = mix(-3.28, 2.32, level);
-      const radius = 2.5 * Math.pow(1 - level, .88) + .55;
-      const angle = .79 + (t - 12.5) * .34 + row * .25 +
-        (slot - (rowLength - 1) / 2) * .23;
-      const orbit = point(radius * Math.cos(angle), y, radius * Math.sin(angle), cam, yaw);
-      const isFront = Math.sin(angle + yaw) >= 0;
-      if (frontLayer !== (intoTree < .45 || isFront)) continue;
-
-      const x = mix(flow.x, orbit.x, intoTree);
-      const yy = mix(flow.y, orbit.y, intoTree);
-      const size = clamp(effectSize * .032, 16, 31) * mix(1, clamp(10.5 / orbit.depth, .78, 1.24), intoTree);
-      const alpha = reveal * mix(edgeFade, 1, intoTree) * (isFront || intoTree < .45 ? 1 : .72);
-      glyph(letters[i], x, yy, size, alpha, i, t);
+      const u = helixU(anchor + i * spacing);
+      const angle = u * TAU * 4.35 + t * .32;
+      const radius = (2.5 * Math.pow(1 - u, .88) + .025) *
+        (1 + .045 * Math.sin(u * TAU * 5.2)) + .19;
+      const onTree = wishPoint(radius * Math.cos(angle),
+        mix(-3.28, 2.32, u) + .07, radius * Math.sin(angle), yaw, cam);
+      const facing = Math.sin(angle + yaw + pointerX * .09);
+      if (intoTree >= .99 && facing <= 0) continue;
+      const visibility = facing <= 0 ? 1 - smooth(.78, .99, intoTree) :
+        mix(1, smooth(0, .16, facing), intoTree);
+      const x = mix(flow.x, onTree.x, intoTree);
+      const y = mix(flow.y, onTree.y, intoTree);
+      const size = clamp(effectSize * .043, 21, 39);
+      glyph(letters[i], x, y, size,
+        reveal * mix(edgeFade, 1, intoTree) * visibility, i, t);
     }
   }
 
@@ -486,9 +554,8 @@
     background(time);
     starfield(time);
     galaxy(time);
-    drawWish(time, false);
     tree(time);
-    drawWish(time, true);
+    drawWish(time);
     explosion(time);
   }
 
@@ -569,6 +636,11 @@
   document.addEventListener('visibilitychange', () => { lastFrame = 0; });
   window.addEventListener('resize', resize);
   resize();
+  if (document.fonts?.load) {
+    document.fonts.load('32px "WishFantasy"').then(() => {
+      if (started) render();
+    }).catch(() => {});
+  }
   if (isShared) startWish(sharedWish);
   requestAnimationFrame(frame);
 })();
