@@ -47,7 +47,7 @@
     void main() {
       float kind = aMeta.z;
       float seed = aMeta.w;
-      float pulse = 0.78 + 0.22*sin(uTime*(1.4 + seed*2.0) + aMeta.y);
+      float pulse = 0.83 + 0.17*sin(uTime*(1.4 + seed*2.0) + aMeta.y);
       float sparkle = pow(max(0.0, sin(uTime*(1.9 + seed*3.0) + aMeta.y*2.7)), 15.0);
       vec3 p = aFinal;
       float alpha = aColor.a;
@@ -147,9 +147,9 @@
                  + exp(-abs(q.y)*28.0)*exp(-abs(q.x)*1.65);
       float flare = rays*vSpark*0.19;
       float strength = uPass > 0.5
-        ? bloom*0.10 + flare*0.05
-        : core*0.70 + bloom*0.23 + flare;
-      if (vKind < 0.5) strength *= 0.66;
+        ? bloom*0.115 + flare*0.05
+        : core*0.67 + bloom*0.19 + flare;
+      if (vKind < 0.5) strength *= 0.78;
       gl_FragColor = vec4(vColor.rgb, min(1.0, vColor.a*strength));
     }
   `;
@@ -192,19 +192,21 @@
       points.push(...position, ...origin, ...color, size, rand()*TAU, type, seed);
     };
 
-    // Pinpoints across the whole sky, with occasional larger blue stars.
-    for (let i = 0, n = compact ? 800 : 1650; i < n; i++) {
-      const blue = rand() < 0.17;
-      const brightness = between(0.16, 0.55);
+    // A varied, saturated starfield keeps the tree distinct from the aurora.
+    for (let i = 0, n = compact ? 1200 : 2400; i < n; i++) {
+      const hue = rand();
+      const brightness = between(0.16, 0.58);
       add([between(-1, 1), between(-1, 1), 0], [0, 0, 0],
-        blue ? [0.51, 0.72, 1, brightness] : [1, 0.79, 0.92, brightness],
-        rand() < 0.024 ? between(4.4, 8.0) : between(1.4, 3.5), 0);
+        hue < 0.17 ? [0.45, 0.82, 1, brightness] :
+          hue < 0.32 ? [1, 0.49, 0.82, brightness] :
+            [1, 0.86, 0.96, brightness],
+        rand() < 0.025 ? between(4.4, 8.0) : between(1.4, 3.5), 0);
     }
 
     // Lit evergreen boughs: particles are bundled along branches, not a flat cone.
     const tiers = 22;
     const branches = 13;
-    const leavesPerBranch = compact ? 38 : 64;
+    const leavesPerBranch = compact ? 51 : 90;
     for (let tier = 0; tier < tiers; tier++) {
       const t = tier / (tiers-1);
       const y0 = -1.83 + 3.59*t;
@@ -219,39 +221,43 @@
           const z = Math.sin(branchAngle)*spread;
           const y = y0 + 0.16 - 0.24*along + between(-0.055, 0.055);
           const tip = along > 0.82;
-          const warm = rand();
+          const hue = rand();
           let color;
-          if (tip && warm < 0.49) color = [1, 0.91, 0.97, between(0.48, 0.82)];
-          else if (warm < 0.47) color = [1, 0.53, 0.77, between(0.33, 0.70)];
-          else if (warm < 0.82) color = [1, 0.73, 0.87, between(0.36, 0.72)];
-          else color = [0.89, 0.72, 1, between(0.30, 0.62)];
+          if (tip && hue < 0.39) color = [1, 0.80, 0.94, between(0.43, 0.72)];
+          else if (hue < 0.39) color = [1, 0.27, 0.64, between(0.34, 0.62)];
+          else if (hue < 0.70) color = [1, 0.49, 0.78, between(0.33, 0.60)];
+          else if (hue < 0.88) color = [0.68, 0.39, 1, between(0.30, 0.55)];
+          else color = [0.42, 0.86, 1, between(0.26, 0.50)];
           const a = between(0, TAU);
           const outer = between(2.8, 6.0);
           const origin = [Math.cos(a)*outer, between(-3.1, -2.15), Math.sin(a)*outer];
           add([x, y, z], origin, color,
-            tip && rand() < 0.18 ? between(4.5, 8.3) : between(2.1, 5.2), 1);
+            tip && rand() < 0.18 ? between(4.5, 8.0) : between(2.0, 4.8), 1);
         }
       }
     }
 
     // Fine dusty light fills the gaps between layered boughs.
-    for (let i = 0, n = compact ? 4600 : 8100; i < n; i++) {
+    for (let i = 0, n = compact ? 5700 : 12000; i < n; i++) {
       const t = rand();
       const r = (1.38*Math.pow(1-t, 0.84)+0.04)*Math.sqrt(rand());
       const a = rand()*TAU;
       const p = [r*Math.cos(a), -1.82 + t*3.55, r*Math.sin(a)];
       const start = [between(-5.0, 5.0), between(-3.0, -2.05), between(-3.2, 3.2)];
-      add(p, start, rand()<0.28
-        ? [0.99, 0.90, 1.0, between(0.19, 0.38)]
-        : [1.0, 0.52, 0.78, between(0.16, 0.36)], between(1.8, 3.8), 1);
+      const tint = rand();
+      add(p, start, tint < 0.16
+        ? [0.48, 0.86, 1, between(0.16, 0.32)]
+        : tint < 0.42
+          ? [0.82, 0.55, 1, between(0.15, 0.34)]
+          : [1, 0.36, 0.70, between(0.15, 0.33)], between(1.8, 3.8), 1);
     }
 
-    // Pearly main spiral, then a thin rose companion strand.
-    for (let strand = 0; strand < 2; strand++) {
-      const n = compact ? (strand ? 1050 : 2500) : (strand ? 1900 : 4600);
+    // A pink pearl helix with rose and icy-blue side filaments.
+    for (let strand = 0; strand < 3; strand++) {
+      const n = compact ? [3400, 1300, 500][strand] : [6000, 2600, 900][strand];
       for (let i = 0; i < n; i++) {
         const t = (i + rand()*0.86)/n;
-        const angle = t*TAU*5.25 + (strand ? 0.105 : 0);
+        const angle = t*TAU*5.25 + [0, 0.105, -0.11][strand];
         const r = (1.57*Math.pow(1-t, 0.86)+0.065) *
           (1 + 0.025*Math.sin(t*TAU*11));
         const jitter = strand ? 0.10 : 0.047;
@@ -259,38 +265,41 @@
         const z = Math.sin(angle)*(r + between(-jitter, jitter));
         const y = -1.89 + t*3.78 + between(-jitter, jitter);
         const start = [x*between(1.5, 2.7), -2.5 + t*2.4, z*between(1.5, 2.7)];
-        add([x, y, z], start, strand
-          ? [1, 0.48, 0.78, between(0.26, 0.52)]
-          : [1, 0.93, 0.98, between(0.52, 0.89)],
-          strand ? between(2.2, 4.8) : between(3.2, 6.8), 2, t);
+        const color = strand === 0
+          ? [1, 0.78, 0.93, between(0.41, 0.70)]
+          : strand === 1
+            ? [1, 0.22, 0.64, between(0.24, 0.47)]
+            : [0.40, 0.83, 1, between(0.18, 0.35)];
+        add([x, y, z], start, color,
+          strand ? between(2.2, 4.6) : between(3.2, 6.5), 2, t);
       }
     }
 
     // A low oval pool of reflected light and scattered snow at the base.
-    for (let i = 0, n = compact ? 1300 : 2400; i < n; i++) {
+    for (let i = 0, n = compact ? 1500 : 3000; i < n; i++) {
       const a = rand()*TAU;
       const r = Math.sqrt(rand())*2.25;
       const p = [Math.cos(a)*r, -2.02 + between(-0.035, 0.035), Math.sin(a)*r*0.78];
       add(p, p, rand()<0.7
-        ? [1, 0.48, 0.77, between(0.13, 0.45)]
-        : [1, 0.91, 0.96, between(0.18, 0.52)],
+        ? [1, 0.27, 0.68, between(0.14, 0.45)]
+        : [0.68, 0.65, 1, between(0.16, 0.46)],
         between(1.5, 4.5), 3);
     }
 
     // Fast incoming filaments establish the sense of upward particle flow.
-    for (let i = 0, n = compact ? 900 : 1700; i < n; i++) {
+    for (let i = 0, n = compact ? 1200 : 2400; i < n; i++) {
       const t = rand();
       const a = t*TAU*4.8 + between(-0.36, 0.36);
       const r = 1.58*Math.pow(1-t, 0.87)+0.07;
       const target = [Math.cos(a)*r, -1.92+t*3.8, Math.sin(a)*r];
       const start = [Math.cos(a)*between(2.8, 5.2), between(-3.2, -1.3), Math.sin(a)*between(2.8, 5.2)];
-      add(target, start, rand()<0.27
-        ? [0.9, 0.72, 1, between(0.30, 0.67)]
-        : [1, 0.55, 0.81, between(0.30, 0.72)], between(2.5, 6.1), 4);
+      add(target, start, rand()<0.30
+        ? [0.44, 0.80, 1, between(0.29, 0.63)]
+        : [1, 0.29, 0.71, between(0.30, 0.67)], between(2.5, 6.1), 4);
     }
 
     // Particle heart topper: dense outline plus a gently glowing interior.
-    for (let i = 0, n = compact ? 320 : 560; i < n; i++) {
+    for (let i = 0, n = compact ? 390 : 700; i < n; i++) {
       const a = rand()*TAU;
       const edge = rand()<0.66;
       const fill = edge ? between(0.88, 1.06) : Math.sqrt(rand())*0.86;
@@ -298,19 +307,19 @@
       const hy = (13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*0.025*fill;
       const p = [hx, 2.20 + hy, between(-0.055, 0.055)];
       add(p, p, edge
-        ? [1, 0.88, 0.97, between(0.38, 0.76)]
-        : [1, 0.38, 0.70, between(0.22, 0.47)],
+        ? [1, 0.55, 0.84, between(0.38, 0.73)]
+        : [1, 0.21, 0.64, between(0.23, 0.48)],
         between(2.6, 6.0), 5);
     }
 
     // Large sparse motes add subtle depth without burying the branch structure.
-    for (let i = 0, n = compact ? 380 : 680; i < n; i++) {
+    for (let i = 0, n = compact ? 430 : 850; i < n; i++) {
       const t = rand();
       const r = (1.3*Math.pow(1-t, 0.84)+0.06)*Math.sqrt(rand());
       const a = rand()*TAU;
       const p = [r*Math.cos(a), -1.8+t*3.55, r*Math.sin(a)];
       add(p, [p[0]*2.0, p[1]-1.0, p[2]*2.0],
-        [1, 0.66, 0.88, between(0.08, 0.20)], between(7, 13), 6);
+        [0.88, 0.46, 0.93, between(0.08, 0.20)], between(7, 13), 6);
     }
     return new Float32Array(points);
   }

@@ -4,15 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#02040b" />
-    <meta name="description" content="写下祝福，让星光汇聚成一棵只属于 TA 的圣诞树。" />
+    <meta name="description" content="写下祝福，在星空极光下点亮一棵粒子圣诞树。" />
     <title>写给你的星光圣诞树</title>
-    <link rel="stylesheet" href="./style.css?v=20261205-v3" />
+    <link rel="stylesheet" href="./style.css?v=20261205-v4" />
   </head>
   <body>
     <main class="screen" aria-label="星光圣诞树">
       <div class="stage" id="stage">
         <canvas id="scene" aria-hidden="true"></canvas>
-        <canvas id="messageFlow" aria-hidden="true"></canvas>
+        <div class="aurora" aria-hidden="true"><span class="aurora__curtain"></span></div>
         <div class="vignette" aria-hidden="true"></div>
         <aside class="code-panel" id="codePanel" aria-label="圣诞树代码" hidden>
           <div class="code-panel__title">noel.js</div>
@@ -29,7 +29,7 @@
           <div class="welcome__content">
             <p class="eyebrow">一份会发光的心意</p>
             <h1 id="welcomeTitle">把想说的话<br />写进星光里</h1>
-            <p class="intro">写下一句祝福，看星光旋转、汇聚成圣诞树，再把这份心意送给 TA。</p>
+            <p class="intro">写下一句祝福，看粒子在星空极光中汇聚成圣诞树，再把这份心意送给 TA。</p>
             <form id="wishForm" class="wish-form">
               <label for="wishInput">想对 TA 说的话</label>
               <textarea id="wishInput" name="wish" maxlength="60" rows="3" placeholder="例如：愿你的每一天都有光，也有我。" required></textarea>
@@ -45,7 +45,7 @@
           <div class="share-panel__card">
             <p class="eyebrow">这份星光已经写好</p>
             <h2 id="shareTitle">把圣诞树送给 TA</h2>
-            <p>对方打开链接，就会看见你的文字随着星光出现。</p>
+            <p>对方打开链接，就会看见你写下的祝福和圣诞树。</p>
             <label for="shareLink">专属链接</label>
             <input id="shareLink" type="text" readonly />
             <div class="share-panel__actions">
@@ -58,8 +58,8 @@
       </div>
       <p class="sr-only">输入祝福语后点开始，粒子流会汇聚成圣诞树，祝福语出现在右侧。完成后可复制分享链接。</p>
     </main>
-    <script src="./particle-scene.js?v=20261205-v3"></script>
-    <script src="./canvas-scene.js?v=20261205-v3"></script>
-    <script src="./app.js?v=20261205-v3"></script>
+    <script src="./particle-scene.js?v=20261205-v4"></script>
+    <script src="./canvas-scene.js?v=20261205-v4"></script>
+    <script src="./app.js?v=20261205-v4"></script>
   </body>
 </html>
