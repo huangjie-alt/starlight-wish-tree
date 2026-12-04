@@ -12,6 +12,7 @@
   const sharePanel = document.getElementById('sharePanel');
   const shareLink = document.getElementById('shareLink');
   const shareStatus = document.getElementById('shareStatus');
+  const wishCaption = document.getElementById('wishCaption');
   const copyLink = document.getElementById('copyLink');
   const closeShare = document.getElementById('closeShare');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -184,7 +185,7 @@
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = Math.min(1, alpha);
     ctx.translate(x, y);
-    ctx.scale(.9, 1.12);
+    ctx.scale(.96, 1.12);
     const fill = ctx.createLinearGradient(0, -size * .62, 0, size * .62);
     fill.addColorStop(0, '#ffffff');
     fill.addColorStop(.38, '#e5fffa');
@@ -428,20 +429,20 @@
 
   function giftAtBase(cam, yaw, alpha) {
     const boxes = [
-      { x: -1.72, z: -.12, y: -3.68, scale: .7, front: '#b8d7ce', side: '#6f9e9d', lid: '#e6f5ec', ribbon: '#f7e6a9' },
-      { x: 1.64, z: .16, y: -3.72, scale: .82, front: '#b9a3d7', side: '#80679f', lid: '#e2d4f4', ribbon: '#f9e1b6' },
-      { x: -.65, z: .52, y: -3.9, scale: 1.07, front: '#d4729c', side: '#9a3e6f', lid: '#f2a8c7', ribbon: '#fff1d5' },
-      { x: .7, z: .78, y: -3.98, scale: 1.17, front: '#dba779', side: '#a46c52', lid: '#f6d0a5', ribbon: '#fff5dc' }
+      { x: -1.72, z: -.12, y: -3.68, scale: .7, front: '#287364', side: '#164c43', lid: '#6ac5aa', ribbon: '#f5d87a' },
+      { x: 1.64, z: .16, y: -3.72, scale: .82, front: '#65418a', side: '#3e285e', lid: '#a778c0', ribbon: '#f6d68b' },
+      { x: -.65, z: .52, y: -3.9, scale: 1.07, front: '#ac3d6c', side: '#6e2448', lid: '#db83a6', ribbon: '#f9e1b1' },
+      { x: .7, z: .78, y: -3.98, scale: 1.17, front: '#a95e40', side: '#713c2c', lid: '#e9aa79', ribbon: '#f7e2a2' }
     ];
     for (const box of boxes) {
       const p = point(box.x, box.y, box.z, cam, yaw);
       const s = effectSize * .047 * box.scale * (11 / p.depth);
       const w = s * 1.3, h = s * 1.02, side = s * .25;
-      glow(p.x, p.y - h * .3, s * 2.5, box.front, alpha * .12);
+      glow(p.x, p.y - h * .3, s * 2.1, box.front, alpha * .06);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.shadowColor = box.front;
-      ctx.shadowBlur = s * .48;
+      ctx.shadowBlur = s * .18;
       ctx.fillStyle = box.side;
       ctx.beginPath();
       ctx.moveTo(p.x + w / 2, p.y - h);
@@ -451,8 +452,12 @@
       ctx.closePath(); ctx.fill();
       ctx.fillStyle = box.front;
       ctx.fillRect(p.x - w / 2, p.y - h, w, h);
+      ctx.strokeStyle = 'rgba(5, 8, 20, .82)';
+      ctx.lineWidth = Math.max(1, s * .06);
+      ctx.strokeRect(p.x - w / 2, p.y - h, w, h);
       ctx.fillStyle = box.lid;
       ctx.fillRect(p.x - w * .56, p.y - h - s * .14, w * 1.12, s * .23);
+      ctx.strokeRect(p.x - w * .56, p.y - h - s * .14, w * 1.12, s * .23);
       ctx.shadowBlur = 0;
       ctx.fillStyle = box.ribbon;
       ctx.fillRect(p.x - w * .105, p.y - h - s * .14, w * .21, h + s * .14);
@@ -535,7 +540,7 @@
       const u = helixU(anchor + i * spacing);
       const angle = u * TAU * 4.35 + t * .32;
       const radius = (2.5 * Math.pow(1 - u, .88) + .025) *
-        (1 + .045 * Math.sin(u * TAU * 5.2)) + .19;
+        (1 + .045 * Math.sin(u * TAU * 5.2)) + .32;
       const onTree = wishPoint(radius * Math.cos(angle),
         mix(-3.28, 2.32, u) + .07, radius * Math.sin(angle), yaw, cam);
       const facing = Math.sin(angle + yaw + pointerX * .09);
@@ -544,7 +549,7 @@
         mix(1, smooth(0, .16, facing), intoTree);
       const x = mix(flow.x, onTree.x, intoTree);
       const y = mix(flow.y, onTree.y, intoTree);
-      const size = clamp(effectSize * .043, 21, 39);
+      const size = clamp(effectSize * .051, 23, 43);
       glyph(letters[i], x, y, size,
         reveal * mix(edgeFade, 1, intoTree) * visibility, i, t);
     }
@@ -576,6 +581,8 @@
     wish = normalizeWish(value);
     if (!wish) return;
     letters = [...wish];
+    wishCaption.textContent = wish;
+    wishCaption.hidden = !reducedMotion;
     started = true;
     playing = !reducedMotion;
     time = playing ? 2.5 : 12.5;
