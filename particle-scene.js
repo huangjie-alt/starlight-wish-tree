@@ -33,10 +33,10 @@
     uniform float uDpr;
     uniform float uTime;
     uniform float uRotation;
-    uniform float uPass;
-    varying vec4 vColor;
-    varying float vKind;
-    varying float vSpark;
+    uniform mediump float uPass;
+    varying mediump vec4 vColor;
+    varying mediump float vKind;
+    varying mediump float vSpark;
 
     float rand(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
     float ease(float a, float b, float x) {
