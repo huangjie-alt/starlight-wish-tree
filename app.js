@@ -427,15 +427,21 @@
     ctx.globalAlpha = alpha * .75; ctx.stroke(); ctx.globalAlpha = 1;
   }
 
-  function giftAtBase(cam, yaw, alpha) {
+  function giftAtBase(alpha) {
     const boxes = [
-      { x: -1.72, z: -.12, y: -3.68, scale: .7, front: '#287364', side: '#164c43', lid: '#6ac5aa', ribbon: '#f5d87a' },
-      { x: 1.64, z: .16, y: -3.72, scale: .82, front: '#65418a', side: '#3e285e', lid: '#a778c0', ribbon: '#f6d68b' },
-      { x: -.65, z: .52, y: -3.9, scale: 1.07, front: '#ac3d6c', side: '#6e2448', lid: '#db83a6', ribbon: '#f9e1b1' },
-      { x: .7, z: .78, y: -3.98, scale: 1.17, front: '#a95e40', side: '#713c2c', lid: '#e9aa79', ribbon: '#f7e2a2' }
+      { x: -2.3, z: .18, y: -3.82, scale: .76, front: '#287364', side: '#164c43', lid: '#6ac5aa', ribbon: '#f5d87a' },
+      { x: 2.28, z: .3, y: -3.8, scale: .85, front: '#65418a', side: '#3e285e', lid: '#a778c0', ribbon: '#f6d68b' },
+      { x: -.82, z: .9, y: -4.08, scale: 1.07, front: '#ac3d6c', side: '#6e2448', lid: '#db83a6', ribbon: '#f9e1b1' },
+      { x: .9, z: 1.05, y: -4.1, scale: 1.17, front: '#a95e40', side: '#713c2c', lid: '#e9aa79', ribbon: '#f7e2a2' }
     ];
     for (const box of boxes) {
-      const p = point(box.x, box.y, box.z, cam, yaw);
+      const depth = 10.8 - box.z;
+      const fixedScale = effectSize * 1.55 / depth;
+      const p = {
+        x: width * .5 + box.x * fixedScale,
+        y: height * .5 - box.y * fixedScale,
+        depth
+      };
       const s = effectSize * .047 * box.scale * (11 / p.depth);
       const w = s * 1.3, h = s * 1.02, side = s * .25;
       glow(p.x, p.y - h * .3, s * 2.1, box.front, alpha * .06);
@@ -518,7 +524,7 @@
     ctx.globalAlpha = 1;
     treeRibbon(t, cam, yaw, form, true, alpha);
     if (form > .66) heartTop(t, cam, yaw, alpha * smooth(.66, 1, form));
-    if (form > .8) giftAtBase(cam, yaw, alpha * smooth(.8, 1, form));
+    if (form > .8) giftAtBase(alpha * smooth(.8, 1, form));
   }
 
   function drawWish(t) {
@@ -528,7 +534,7 @@
     const yaw = -.12 + (t - 8) * .18;
     const cam = mix(13.5, 10.8, smooth(7.2, 11.5, t));
     const spacing = Math.min(.72, (helixLength - 1) / letters.length);
-    const anchor = helixArc[Math.round(520 * .29)] + (t - 12.5) * .95;
+    const anchor = helixArc[Math.round(520 * .29)] + (t - 12.5) * .32;
     for (let i = 0; i < letters.length; i++) {
       const travel = (i + .5) / letters.length + Math.max(0, t - 3.2) * .055;
       const flowU = travel - Math.floor(travel);
@@ -538,7 +544,7 @@
         Math.cos(flowU * TAU + t * .3) * .75, 12.4, t * .07, -.31);
 
       const u = helixU(anchor + i * spacing);
-      const angle = u * TAU * 4.35 + t * .32;
+      const angle = u * TAU * 4.35 + t * .14;
       const radius = (2.5 * Math.pow(1 - u, .88) + .025) *
         (1 + .045 * Math.sin(u * TAU * 5.2)) + .32;
       const onTree = wishPoint(radius * Math.cos(angle),
