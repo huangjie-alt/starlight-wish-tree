@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#02040b" />
-    <meta name="description" content="写下一句话，让它随星光流动，围绕圣诞树旋转。" />
+    <meta name="description" content="写下祝福，让星光汇聚成一棵只属于 TA 的圣诞树。" />
     <title>写给你的星光圣诞树</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
@@ -12,14 +12,24 @@
     <main class="screen" aria-label="星光圣诞树">
       <div class="stage" id="stage">
         <canvas id="scene" aria-hidden="true"></canvas>
+        <canvas id="messageFlow" aria-hidden="true"></canvas>
         <div class="vignette" aria-hidden="true"></div>
-        <p class="wish-caption" id="wishCaption" hidden></p>
+        <aside class="code-panel" id="codePanel" aria-label="圣诞树代码" hidden>
+          <div class="code-panel__title">noel.js</div>
+          <ol class="code-panel__lines" id="codeLines"></ol>
+        </aside>
+        <aside class="message-panel" id="messagePanel" aria-label="圣诞祝福" hidden>
+          <h2 class="message-panel__title">Merry Christmas</h2>
+          <p class="message-panel__to">TO: 亲爱的你</p>
+          <p class="wish-caption" id="wishCaption" hidden></p>
+          <p class="message-panel__sign">愿星光照亮这个冬天 ✦</p>
+        </aside>
         <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
           <div class="welcome__glow" aria-hidden="true"></div>
           <div class="welcome__content">
             <p class="eyebrow">一份会发光的心意</p>
             <h1 id="welcomeTitle">把想说的话<br />写进星光里</h1>
-            <p class="intro">文字会随着粒子流动，最后围绕圣诞树旋转。</p>
+            <p class="intro">写下一句祝福，看星光旋转、汇聚成圣诞树，再把这份心意送给 TA。</p>
             <form id="wishForm" class="wish-form">
               <label for="wishInput">想对 TA 说的话</label>
               <textarea id="wishInput" name="wish" maxlength="60" rows="3" placeholder="例如：愿你的每一天都有光，也有我。" required></textarea>
@@ -46,8 +56,9 @@
           </div>
         </section>
       </div>
-      <p class="sr-only">输入文字后点开始，文字会随星光粒子流动并绕圣诞树旋转。完成后可复制分享链接。</p>
+      <p class="sr-only">输入祝福语后点开始，粒子流会汇聚成圣诞树，祝福语出现在右侧。完成后可复制分享链接。</p>
     </main>
-    <script src="./app.js?v=20261205-gifts-static"></script>
+    <script src="./particle-scene.js?v=20261205-particles"></script>
+    <script src="./app.js?v=20261205-layout"></script>
   </body>
 </html>
