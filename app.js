@@ -61,11 +61,16 @@
     phase: random() * TAU,
     tint: Math.floor(random() * palette.length)
   }));
-  const dust = Array.from({ length: 9400 }, () => ({
+  const dust = Array.from({ length: 22000 }, () => ({
     u: 1 - Math.sqrt(random()), theta: random() * TAU,
     radial: random() < .23 ? .86 + random() * .27 : Math.sqrt(random()) * .96,
-    offset: (random() - .5) * .15, size: .55 + random() * 1.9,
+    offset: (random() - .5) * .15, size: .75 + random() * 2.1,
     phase: random() * TAU, tint: Math.floor(Math.pow(random(), 1.75) * treePalette.length)
+  }));
+  const ribbonDust = Array.from({ length: 1500 }, () => ({
+    u: random(), spread: (random() - .5) * .19,
+    rise: (random() - .5) * .16, size: .8 + random() * 1.7,
+    phase: random() * TAU, tint: random() < .65 ? 1 : 2
   }));
   const groundDust = Array.from({ length: 470 }, () => ({
     a: random() * TAU, r: Math.sqrt(random()) * 4.1,
@@ -297,8 +302,8 @@
       paths.push({ p, front: Math.sin(a + yaw) >= 0 });
     }
     for (const [weight, color, opacity] of [
-      [39, '#f45fa9', .12], [17, '#ff86bd', .28],
-      [6, '#ffc1dc', .64], [1.8, '#fff5fa', .93]
+      [46, '#f45fa9', .12], [21, '#ff86bd', .25],
+      [8, '#ffc1dc', .52], [1.5, '#fff5fa', .64]
     ]) {
       ctx.beginPath();
       let drawing = false;
@@ -321,6 +326,42 @@
       dot(p.x, p.y, (2.2 + (i % 7) * .52) * effectSize / 720,
         i % 3 === 0 ? 0 : 2, alpha * sparkle * (frontLayer ? .86 : .3));
     }
+    for (const d of ribbonDust) {
+      if (d.u > form) continue;
+      const a = d.u * TAU * 4.35 + spin;
+      if ((Math.sin(a + yaw) >= 0) !== frontLayer) continue;
+      const radius = (2.5 * Math.pow(1 - d.u, .88) + .025) *
+        (1 + .045 * Math.sin(d.u * TAU * 5.2)) + d.spread;
+      const p = point(radius * Math.cos(a), mix(-3.28, 2.32, d.u) + d.rise,
+        radius * Math.sin(a), cam, yaw);
+      const twinkle = .62 + .38 * Math.sin(t * 4.2 + d.phase);
+      ctx.fillStyle = treePalette[d.tint];
+      ctx.globalAlpha = alpha * twinkle * (frontLayer ? .8 : .3);
+      const size = d.size * effectSize / 720;
+      ctx.fillRect(p.x, p.y, size, size);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function treeHaze(cam, yaw, alpha) {
+    const top = point(0, 2.3, 0, cam, yaw);
+    const base = point(0, -3.28, 0, cam, yaw);
+    const radius = 2.5 * effectSize * 1.55 / cam;
+    const fill = ctx.createLinearGradient(0, top.y, 0, base.y);
+    fill.addColorStop(0, 'rgba(255,226,241,.1)');
+    fill.addColorStop(.5, 'rgba(252,188,220,.3)');
+    fill.addColorStop(1, 'rgba(248,158,199,.4)');
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.filter = `blur(${Math.max(9, effectSize * .018)}px)`;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(top.x, top.y);
+    ctx.lineTo(base.x - radius, base.y);
+    ctx.lineTo(base.x + radius, base.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   function heartTop(t, cam, yaw, alpha) {
@@ -376,9 +417,12 @@
       dot(q.x, q.y, p.size * effectSize / 470, p.tint,
         alpha * (.22 + .25 * Math.sin(t * 3 + p.phase)));
     }
+    treeHaze(cam, yaw, alpha * form);
     treeRibbon(t, cam, yaw, form, false, alpha);
 
-    for (const p of dust) {
+    const dustStep = effectSize < 460 ? 2 : 1;
+    for (let i = 0; i < dust.length; i += dustStep) {
+      const p = dust[i];
       if (p.u > form) continue;
       const edge = (2.5 * Math.pow(1 - p.u, .88) + .025) *
         (1 + .045 * Math.sin(p.u * TAU * 5.2));
@@ -389,10 +433,10 @@
       const size = p.size * effectSize / 720 * (11 / q.depth);
       const shimmer = .62 + .38 * Math.sin(t * 4.8 + p.phase);
       const depthShade = .5 + .5 * clamp((13.5 - q.depth) / 5);
-      ctx.globalAlpha = alpha * (.32 + shimmer * .32) * depthShade;
+      ctx.globalAlpha = alpha * (.42 + shimmer * .4) * depthShade;
       ctx.fillStyle = treePalette[p.tint];
       ctx.fillRect(q.x, q.y, size, size);
-      if (p.size > 2.2 && p.radial > .72 && shimmer > .7) {
+      if (p.size > 2.55 && p.radial > .72 && shimmer > .8) {
         dot(q.x, q.y, size * 2.8, p.tint, alpha * shimmer * .45);
       }
     }
