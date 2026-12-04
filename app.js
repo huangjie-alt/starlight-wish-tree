@@ -20,6 +20,12 @@
   const isShared = Boolean(sharedWish);
   const TAU = Math.PI * 2;
   const palette = ['#e7efff', '#aebdff', '#c7a6ff', '#88d5ff', '#ffe8c2', '#fffdf6'];
+  const wishPalette = [
+    ['#fff4b3', '#ffc247', '#ff7957'],
+    ['#ffe2ef', '#ff86b8', '#e954a8'],
+    ['#f1ffd0', '#b9ed66', '#5bceaa'],
+    ['#f1dcff', '#b18cff', '#836cff']
+  ];
   let width = 1280;
   let height = 720;
   let effectSize = 720;
@@ -128,17 +134,30 @@
     ctx.globalAlpha = 1;
   }
 
-  function glyph(char, x, y, size, alpha) {
+  function glyph(char, x, y, size, alpha, index, t) {
     if (!char.trim() || x < -size || x > width + size || y < -size || y > height + size || alpha <= 0) return;
+    const colors = wishPalette[index % wishPalette.length];
+    const shimmer = .5 + .5 * Math.sin(t * 2.8 + index * 1.7);
+    const fill = ctx.createLinearGradient(x - size * .45, y - size * .55,
+      x + size * .45, y + size * .55);
+    fill.addColorStop(0, colors[0]);
+    fill.addColorStop(.48, colors[1]);
+    fill.addColorStop(1, colors[2]);
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = Math.min(1, alpha);
-    ctx.font = `600 ${size}px "Microsoft YaHei", "PingFang SC", sans-serif`;
+    ctx.font = `800 ${size}px "Microsoft YaHei", "PingFang SC", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.shadowColor = '#9ebcff';
-    ctx.shadowBlur = size * .85;
-    ctx.fillStyle = '#f9faff';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(3.5, size * .22);
+    ctx.strokeStyle = 'rgba(3, 7, 24, .96)';
+    ctx.shadowColor = 'rgba(0, 0, 0, .9)';
+    ctx.shadowBlur = size * .42;
+    ctx.strokeText(char, x, y);
+    ctx.shadowColor = colors[1];
+    ctx.shadowBlur = size * (.24 + shimmer * .16);
+    ctx.fillStyle = fill;
     ctx.fillText(char, x, y);
     ctx.restore();
   }
@@ -375,8 +394,8 @@
       const x = mix(flow.x, orbit.x, intoTree);
       const yy = mix(flow.y, orbit.y, intoTree);
       const size = clamp(effectSize * .032, 16, 31) * mix(1, clamp(10.5 / orbit.depth, .78, 1.24), intoTree);
-      const alpha = reveal * mix(edgeFade, 1, intoTree) * (isFront || intoTree < .45 ? 1 : .58);
-      glyph(letters[i], x, yy, size, alpha);
+      const alpha = reveal * mix(edgeFade, 1, intoTree) * (isFront || intoTree < .45 ? 1 : .72);
+      glyph(letters[i], x, yy, size, alpha, i, t);
     }
   }
 
