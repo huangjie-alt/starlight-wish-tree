@@ -418,12 +418,7 @@
   }
 
   function buildShareLink() {
-    const url = new URL(window.location.href);
-    if (url.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(url.hostname)) {
-      url.href = 'https://starlight-christmas-tree.miniaturemongoose17.chatgpt.site/';
-    }
-    url.search = '';
-    url.hash = '';
+    const url = new URL('https://huangjie-alt.github.io/starlight-wish-tree/');
     url.searchParams.set('wish', wish);
     return url.href;
   }
