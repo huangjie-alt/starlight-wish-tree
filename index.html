@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#02040b" />
+    <meta name="description" content="写下一句话，让它随星光流动，围绕圣诞树旋转。" />
+    <title>写给你的星光圣诞树</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="screen" aria-label="星光圣诞树">
+      <div class="stage" id="stage">
+        <canvas id="scene" aria-hidden="true"></canvas>
+        <div class="vignette" aria-hidden="true"></div>
+        <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
+          <div class="welcome__glow" aria-hidden="true"></div>
+          <div class="welcome__content">
+            <p class="eyebrow">一份会发光的心意</p>
+            <h1 id="welcomeTitle">把想说的话<br />写进星光里</h1>
+            <p class="intro">文字会随着粒子流动，最后围绕圣诞树旋转。</p>
+            <form id="wishForm" class="wish-form">
+              <label for="wishInput">想对 TA 说的话</label>
+              <textarea id="wishInput" name="wish" maxlength="60" rows="3" placeholder="例如：愿你的每一天都有光，也有我。" required></textarea>
+              <div class="wish-form__footer">
+                <span id="wishCount" aria-live="polite">0 / 60</span>
+                <button class="primary-button" type="submit">开始点亮</button>
+              </div>
+            </form>
+          </div>
+        </section>
+        <button class="finish-button" id="finishButton" type="button" hidden>完成 · 生成链接</button>
+        <section class="share-panel" id="sharePanel" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
+          <div class="share-panel__card">
+            <p class="eyebrow">这份星光已经写好</p>
+            <h2 id="shareTitle">把圣诞树送给 TA</h2>
+            <p>对方打开链接，就会看见你的文字随着星光出现。</p>
+            <label for="shareLink">专属链接</label>
+            <input id="shareLink" type="text" readonly />
+            <div class="share-panel__actions">
+              <button class="secondary-button" id="closeShare" type="button">继续观看</button>
+              <button class="primary-button" id="copyLink" type="button">复制链接</button>
+            </div>
+            <p class="share-status" id="shareStatus" role="status"></p>
+          </div>
+        </section>
+      </div>
+      <p class="sr-only">输入文字后点开始，文字会随星光粒子流动并绕圣诞树旋转。完成后可复制分享链接。</p>
+    </main>
+    <script src="./app.js"></script>
+  </body>
+</html>
