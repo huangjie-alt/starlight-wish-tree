@@ -19,7 +19,8 @@
   const sharedWish = normalizeWish(new URLSearchParams(window.location.search).get('wish'));
   const isShared = Boolean(sharedWish);
   const TAU = Math.PI * 2;
-  const palette = ['#e7efff', '#aebdff', '#c7a6ff', '#88d5ff', '#ffe8c2', '#fffdf6'];
+  const palette = ['#fff7fb', '#ffd8eb', '#ffa9d0', '#efd0ff', '#ffe9f1', '#fffdf9'];
+  const treePalette = ['#fffafd', '#fff1f7', '#ffdfed', '#ffc4df', '#f8a7cf', '#eed4ff'];
   const wishPalette = [
     ['#fff4b3', '#ffc247', '#ff7957'],
     ['#ffe2ef', '#ff86b8', '#e954a8'],
@@ -60,10 +61,16 @@
     phase: random() * TAU,
     tint: Math.floor(random() * palette.length)
   }));
-  const dust = Array.from({ length: 1450 }, () => ({
-    u: random(), theta: random() * TAU, drift: (random() - .5) * .72,
-    offset: (random() - .5) * .5, size: .6 + random() * 2.2,
-    phase: random() * TAU, tint: Math.floor(random() * palette.length)
+  const dust = Array.from({ length: 9400 }, () => ({
+    u: 1 - Math.sqrt(random()), theta: random() * TAU,
+    radial: random() < .23 ? .86 + random() * .27 : Math.sqrt(random()) * .96,
+    offset: (random() - .5) * .15, size: .55 + random() * 1.9,
+    phase: random() * TAU, tint: Math.floor(Math.pow(random(), 1.75) * treePalette.length)
+  }));
+  const groundDust = Array.from({ length: 470 }, () => ({
+    a: random() * TAU, r: Math.sqrt(random()) * 4.1,
+    size: .4 + random() * 1.6, phase: random() * TAU,
+    tint: Math.floor(random() * treePalette.length)
   }));
   const bursts = Array.from({ length: 250 }, () => ({
     angle: random() * TAU, radius: .25 + random() * 1.1,
@@ -194,8 +201,8 @@
     ctx.fillStyle = '#010207';
     ctx.fillRect(0, 0, width, height);
     const g = ctx.createRadialGradient(width * .51, height * .49, 0, width * .51, height * .49, width * .58);
-    g.addColorStop(0, t < 7 ? '#111325' : '#0e1021');
-    g.addColorStop(.44, '#050814');
+    g.addColorStop(0, t < 7 ? '#120914' : '#100714');
+    g.addColorStop(.44, '#07040c');
     g.addColorStop(1, '#010207');
     ctx.fillStyle = g; ctx.fillRect(0, 0, width, height);
     ctx.globalCompositeOperation = 'lighter';
@@ -215,7 +222,7 @@
         streak(p.x, p.y, p.x + (p.x - cx) * .018 * move, p.y + (p.y - cy) * .018 * move,
           palette[s.tint], .13 * move, Math.max(.5, size * .48));
       }
-      dot(p.x, p.y, size * 2.9, s.tint, twinkle * (.44 + .42 * clamp((20 - p.depth) / 20)));
+      dot(p.x, p.y, size * 2.4, s.tint, twinkle * (.22 + .28 * clamp((20 - p.depth) / 20)));
       if (s.r > 1.42 && Math.sin(s.phase * 8 + t * 2) > .87) {
         streak(p.x - size * 3, p.y, p.x + size * 3, p.y, '#d2e0ff', .16, .7);
       }
@@ -228,9 +235,9 @@
     const phase = t;
     const spread = clamp(phase / 3.2);
     const cx = width * .5, cy = height * .5;
-    glow(cx, cy, effectSize * (.3 + phase * .32), '#a9a9ff', power * .13);
-    glow(cx, cy, effectSize * (.15 + phase * .17), '#f9e7ff', power * .75);
-    glow(cx, cy, effectSize * (.045 + phase * .055), '#ffffff', power * .95);
+    glow(cx, cy, effectSize * (.3 + phase * .32), '#b8528d', power * .1);
+    glow(cx, cy, effectSize * (.15 + phase * .17), '#ef9ac7', power * .47);
+    glow(cx, cy, effectSize * (.045 + phase * .055), '#fff0f8', power * .65);
     for (const b of bursts) {
       const r = effectSize * (.018 + spread * .035) * b.radius;
       const rr = effectSize * (.28 + spread * .34) * b.radius + b.length * effectSize * .1;
@@ -238,8 +245,8 @@
       streak(cx + r * ca, cy + r * sa, cx + rr * ca, cy + rr * sa,
         palette[b.tint], power * (.13 + .2 * b.radius), Math.max(.55, effectSize / 950));
     }
-    streak(cx - width * .32, cy, cx + width * .32, cy, '#a9baff', power * .13, effectSize * .018);
-    streak(cx - width * .24, cy, cx + width * .24, cy, '#ffffff', power * .3, Math.max(1, effectSize * .002));
+    streak(cx - width * .32, cy, cx + width * .32, cy, '#f3a8cd', power * .1, effectSize * .014);
+    streak(cx - width * .24, cy, cx + width * .24, cy, '#fff3fa', power * .22, Math.max(1, effectSize * .002));
   }
 
   function galaxy(t) {
@@ -272,95 +279,127 @@
       }
     }
     const core = point(0, .1, 0, 12.5, 0, roll);
-    glow(core.x, core.y, effectSize * .13, '#b9a7ff', alpha * .4);
-    glow(core.x, core.y, effectSize * .05, '#fff7dc', alpha * .78);
-    streak(core.x - width * .17, core.y, core.x + width * .17, core.y, '#cad2ff', alpha * .2, effectSize * .005);
+    glow(core.x, core.y, effectSize * .13, '#f3a2c8', alpha * .32);
+    glow(core.x, core.y, effectSize * .05, '#fff4fa', alpha * .58);
+    streak(core.x - width * .17, core.y, core.x + width * .17, core.y, '#ffc8df', alpha * .15, effectSize * .005);
+  }
+
+  function treeRibbon(t, cam, yaw, form, frontLayer, alpha) {
+    const spin = t * .32;
+    const count = Math.max(2, Math.floor(520 * form));
+    const paths = [];
+    for (let i = 0; i <= count; i++) {
+      const u = i / 520;
+      const a = u * TAU * 4.35 + spin;
+      const radius = (2.5 * Math.pow(1 - u, .88) + .025) *
+        (1 + .045 * Math.sin(u * TAU * 5.2));
+      const p = point(radius * Math.cos(a), mix(-3.28, 2.32, u), radius * Math.sin(a), cam, yaw);
+      paths.push({ p, front: Math.sin(a + yaw) >= 0 });
+    }
+    for (const [weight, color, opacity] of [
+      [39, '#f45fa9', .12], [17, '#ff86bd', .28],
+      [6, '#ffc1dc', .64], [1.8, '#fff5fa', .93]
+    ]) {
+      ctx.beginPath();
+      let drawing = false;
+      for (const { p, front } of paths) {
+        if (front !== frontLayer) { drawing = false; continue; }
+        if (drawing) ctx.lineTo(p.x, p.y);
+        else { ctx.moveTo(p.x, p.y); drawing = true; }
+      }
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.lineWidth = weight * Math.max(.58, effectSize / 720);
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha * opacity * (frontLayer ? 1 : .5);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < count; i += 3) {
+      const { p, front } = paths[i];
+      if (front !== frontLayer) continue;
+      const sparkle = .65 + .35 * Math.sin(t * 5 + i * 1.7);
+      dot(p.x, p.y, (2.2 + (i % 7) * .52) * effectSize / 720,
+        i % 3 === 0 ? 0 : 2, alpha * sparkle * (frontLayer ? .86 : .3));
+    }
+  }
+
+  function heartTop(t, cam, yaw, alpha) {
+    const top = point(0, 2.72, 0, cam, yaw);
+    const size = effectSize * .057 * (11 / cam);
+    glow(top.x, top.y, size * 2.3, '#f47aad', alpha * .18);
+    ctx.beginPath();
+    for (let i = 0; i <= 100; i++) {
+      const a = i / 100 * TAU;
+      const x = top.x + size * 16 * Math.pow(Math.sin(a), 3) / 18;
+      const y = top.y - size * (13 * Math.cos(a) - 5 * Math.cos(2 * a) -
+        2 * Math.cos(3 * a) - Math.cos(4 * a)) / 18;
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      if (i % 3 === 0) dot(x, y, (2.4 + (i % 5) * .4) * effectSize / 720,
+        i % 2 ? 1 : 2, alpha * (.68 + .32 * Math.sin(t * 4 + i)));
+    }
+    ctx.closePath();
+    ctx.strokeStyle = '#ffb5d5'; ctx.lineWidth = Math.max(1, effectSize * .0024);
+    ctx.globalAlpha = alpha * .75; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+
+  function giftAtBase(cam, yaw, alpha) {
+    const base = point(0, -3.46, 0, cam, yaw);
+    const size = effectSize * .025 * (11 / cam);
+    glow(base.x, base.y, size * 5.5, '#f89fc7', alpha * .16);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#f7c1d8';
+    ctx.fillRect(base.x - size * .7, base.y - size * .2, size * 1.4, size * .95);
+    ctx.fillStyle = '#fff2f6';
+    ctx.fillRect(base.x - size * .82, base.y - size * .38, size * 1.64, size * .3);
+    ctx.fillStyle = '#d9619b';
+    ctx.fillRect(base.x - size * .13, base.y - size * .38, size * .26, size * 1.13);
+    ctx.beginPath();
+    ctx.ellipse(base.x - size * .28, base.y - size * .58, size * .3, size * .16, -.4, 0, TAU);
+    ctx.ellipse(base.x + size * .28, base.y - size * .58, size * .3, size * .16, .4, 0, TAU);
+    ctx.strokeStyle = '#ffdce9'; ctx.lineWidth = Math.max(1, size * .16); ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   function tree(t) {
-    const alpha = smooth(7.2, 9.2, t);
+    const alpha = smooth(6.7, 9.4, t);
     if (alpha < .001) return;
-    const form = smooth(7.15, 10.6, t);
-    const yaw = -.12 + (t - 8) * .2;
-    const cam = mix(13.6, 10.1, smooth(7.3, 11.5, t));
-    const spin = t * .41;
-    const baseY = -3.18;
-    const topY = 1.6;
-    const treePoint = (u, offset = 0) => {
-      const radius = (3.5 * Math.pow(1 - u, .83) + .04) *
-        (1 + .045 * Math.sin(u * 78 + offset * 2 + t * 1.7));
-      const a = u * TAU * 3.8 + spin + offset;
-      return point(radius * Math.cos(a), mix(baseY, topY, u) + .045 * Math.sin(u * 64 + offset + t), radius * Math.sin(a), cam, yaw);
-    };
+    const form = smooth(6.75, 10.2, t);
+    const yaw = -.12 + (t - 8) * .18;
+    const cam = mix(13.5, 10.8, smooth(7.2, 11.5, t));
+    const spin = t * .32;
+    const base = point(0, -3.35, 0, cam, yaw);
+    glow(base.x, base.y - effectSize * .16, effectSize * .5, '#b64a84', alpha * .075);
+    glow(base.x, base.y, effectSize * .28, '#f79ac6', alpha * .12);
 
-    glow(width * .5, height * .71, effectSize * .48, '#393b99', alpha * .085);
-    for (const d of galaxyDust) {
-      const p = point(d.x * 1.2, d.y * 2.5, d.z - 2, 15, yaw * .6);
-      dot(p.x, p.y, d.size * effectSize / 240, d.tint, alpha * .16);
+    for (const p of groundDust) {
+      const q = point(p.r * Math.cos(p.a), -3.52, p.r * Math.sin(p.a) * .36, cam, yaw);
+      dot(q.x, q.y, p.size * effectSize / 470, p.tint,
+        alpha * (.22 + .25 * Math.sin(t * 3 + p.phase)));
     }
-    for (let strand = 0; strand < 3; strand++) {
-      const pts = [];
-      const n = Math.max(2, Math.floor(430 * form));
-      const offset = strand * TAU / 3;
-      for (let i = 0; i <= n; i++) pts.push(treePoint(i / 430, offset));
-      ribbon(pts, alpha * (.67 + .08 * strand), palette[[1, 3, 4][strand]], [1.25, 1, .85][strand]);
-    }
-    for (let streamer = 0; streamer < 9; streamer++) {
-      const pts = [];
-      const count = Math.max(2, Math.floor(160 * form));
-      for (let i = 0; i <= count; i++) {
-        const u = i / 160;
-        const radius = 3.45 * Math.pow(1 - u, .84) + .09;
-        const a = streamer * TAU / 9 + u * TAU * 1.45 + spin * .62;
-        pts.push(point(radius * Math.cos(a), mix(baseY, topY, u) + .13 * Math.sin(u * 31 + streamer),
-          radius * Math.sin(a), cam, yaw));
-      }
-      ribbon(pts, alpha * .33, palette[(streamer + 1) % palette.length], .56);
-    }
+    treeRibbon(t, cam, yaw, form, false, alpha);
+
     for (const p of dust) {
       if (p.u > form) continue;
-      const u = p.u;
-      const r = 3.5 * Math.pow(1 - u, .83) + .04 + p.drift;
-      const a = u * TAU * 3.8 + spin + p.theta;
-      const q = point(r * Math.cos(a), mix(baseY, topY, u) + p.offset, r * Math.sin(a), cam, yaw);
-      const shimmer = .68 + .32 * Math.sin(t * 7 + p.phase);
+      const edge = (2.5 * Math.pow(1 - p.u, .88) + .025) *
+        (1 + .045 * Math.sin(p.u * TAU * 5.2));
+      const radius = edge * p.radial;
+      const a = p.theta + spin * .72;
+      const q = point(radius * Math.cos(a), mix(-3.28, 2.32, p.u) + p.offset,
+        radius * Math.sin(a), cam, yaw);
       const size = p.size * effectSize / 720 * (11 / q.depth);
-      dot(q.x, q.y, size * (p.size > 2.4 ? 4.6 : 2.8), p.tint, alpha * shimmer * (.48 + .26 * (1 - u)));
-      if (p.size > 2.65 && shimmer > .87) {
-        streak(q.x - size * 3, q.y, q.x + size * 3, q.y, '#f9f5ff', alpha * .25, .6);
+      const shimmer = .62 + .38 * Math.sin(t * 4.8 + p.phase);
+      const depthShade = .5 + .5 * clamp((13.5 - q.depth) / 5);
+      ctx.globalAlpha = alpha * (.32 + shimmer * .32) * depthShade;
+      ctx.fillStyle = treePalette[p.tint];
+      ctx.fillRect(q.x, q.y, size, size);
+      if (p.size > 2.2 && p.radial > .72 && shimmer > .7) {
+        dot(q.x, q.y, size * 2.8, p.tint, alpha * shimmer * .45);
       }
     }
-
-    const top = point(0, topY + .52, 0, cam, yaw);
-    const orbR = effectSize * .15 * (11 / cam);
-    glow(top.x, top.y, orbR * 2.8, '#a3b8ff', alpha * .26);
-    glow(top.x, top.y, orbR * 1.42, '#ffffff', alpha * .5);
-    const orb = ctx.createRadialGradient(top.x - orbR * .3, top.y - orbR * .32, 0, top.x, top.y, orbR);
-    orb.addColorStop(0, 'rgba(255,255,255,.86)');
-    orb.addColorStop(.42, 'rgba(208,225,255,.53)');
-    orb.addColorStop(.75, 'rgba(131,168,255,.32)');
-    orb.addColorStop(1, 'rgba(207,180,255,.74)');
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = orb;
-    ctx.beginPath(); ctx.arc(top.x, top.y, orbR, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(236,236,255,.78)'; ctx.lineWidth = Math.max(1, effectSize * .002);
-    ctx.stroke(); ctx.globalAlpha = 1;
-    for (let i = 0; i < 8; i++) {
-      const a = i * TAU / 8;
-      const extent = i % 2 === 0 ? orbR * 2.6 : orbR * 1.6;
-      streak(top.x - Math.cos(a) * extent, top.y - Math.sin(a) * extent,
-        top.x + Math.cos(a) * extent, top.y + Math.sin(a) * extent,
-        '#dbe4ff', alpha * (i % 2 === 0 ? .35 : .14), Math.max(.7, effectSize * .0014));
-    }
-    glow(top.x, top.y + orbR * .1, orbR * .52, '#fff9ef', alpha * .88);
-    const lens = ctx.createLinearGradient(top.x - width * .38, 0, top.x + width * .38, 0);
-    lens.addColorStop(0, 'rgba(125,155,255,0)');
-    lens.addColorStop(.5, 'rgba(242,237,255,.35)');
-    lens.addColorStop(1, 'rgba(125,155,255,0)');
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = lens;
-    ctx.fillRect(top.x - width * .38, top.y - effectSize * .002, width * .76, effectSize * .004);
     ctx.globalAlpha = 1;
+    treeRibbon(t, cam, yaw, form, true, alpha);
+    if (form > .66) heartTop(t, cam, yaw, alpha * smooth(.66, 1, form));
+    if (form > .8) giftAtBase(cam, yaw, alpha * smooth(.8, 1, form));
   }
 
   function drawWish(t, frontLayer) {
@@ -369,8 +408,8 @@
     const rows = Math.ceil(letters.length / rowSize);
     const intoTree = smooth(7.2, 10.5, t);
     const reveal = smooth(3.2, 4.1, t);
-    const yaw = -.12 + (t - 8) * .2;
-    const cam = mix(13.6, 10.1, smooth(7.3, 11.5, t));
+    const yaw = -.12 + (t - 8) * .18;
+    const cam = mix(13.5, 10.8, smooth(7.2, 11.5, t));
     for (let i = 0; i < letters.length; i++) {
       const row = Math.floor(i / rowSize);
       const slot = i % rowSize;
@@ -383,8 +422,8 @@
         Math.cos(u * TAU + row * .8 + t * .3) * .75, 12.4, t * .07, -.31);
 
       const level = rows === 1 ? .52 : mix(.19, .78, row / (rows - 1));
-      const y = mix(-3.18, 1.6, level);
-      const radius = 3.5 * Math.pow(1 - level, .83) + .72;
+      const y = mix(-3.28, 2.32, level);
+      const radius = 2.5 * Math.pow(1 - level, .88) + .55;
       const angle = .79 + (t - 12.5) * .34 + row * .25 +
         (slot - (rowLength - 1) / 2) * .23;
       const orbit = point(radius * Math.cos(angle), y, radius * Math.sin(angle), cam, yaw);
