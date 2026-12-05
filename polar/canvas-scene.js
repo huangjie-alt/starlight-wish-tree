@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE, CURRENT_VARIANTS, leakScale, build } = window.WishPostModel;
+  const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE, CURRENT_VARIANTS, BOUGH_VARIANTS, leakScale, build } = window.WishPostModel;
   const cameraDistance = HEIGHT * 2.6;
   const pitchCos = Math.cos(-0.12);
   const pitchSin = Math.sin(-0.12);
@@ -25,22 +25,31 @@
   // Bin their 3D resting positions once. Boughs and interior currents can
   // occupy the same cell, but need separate samples for their different motion.
   function prepareCurrents(seeds, leakSeedStart) {
-    const cell = 2.5;
+    let cell = 2.5;
     let maxRadius = 0;
     for (let i = 0; i < seeds.length; i += CURRENT_STRIDE) maxRadius = Math.max(maxRadius, seeds[i]);
     const widestVariant = Math.max(...CURRENT_VARIANTS.map(v => v.radial));
-    const half = Math.ceil(maxRadius * widestVariant / cell);
-    const width = half * 2 + 1;
-    const cells = new Uint32Array(width * width * (Math.ceil(HEIGHT / cell) + 1));
+    let half = Math.ceil(maxRadius * widestVariant / cell);
+    let width = half * 2 + 1;
+    let coreCells = new Uint32Array(width * width * (Math.ceil(HEIGHT / cell) + 1));
+    let needleCells;
     let data = new Float32Array(120000 * CURRENT_STRIDE);
     let used = 0, wispOffset = 0;
-    const variants = CURRENT_VARIANTS.map(v => ({
+    const rotations = items => items.map(v => ({
       ...v, c: Math.cos(v.angle) * v.radial, s: Math.sin(v.angle) * v.radial
     }));
+    let variants = rotations(CURRENT_VARIANTS);
     for (let i = 0; i < seeds.length; i += CURRENT_STRIDE) {
       if (i === leakSeedStart * CURRENT_STRIDE) {
         wispOffset = used;
-        cells.fill(0);
+        variants = rotations(BOUGH_VARIANTS);
+        // Short needles can fit inside one core voxel. Sample them at a
+        // finer pitch and store only occupied cells to bound mobile memory.
+        coreCells = null;
+        needleCells = new Map();
+        cell = 1.5;
+        half = Math.ceil(maxRadius * widestVariant / cell);
+        width = half * 2 + 1;
       }
       const azimuth = seeds[i + 1], y = seeds[i + 2], h = y / HEIGHT;
       const x = seeds[i] * Math.cos(azimuth), z = seeds[i] * Math.sin(azimuth);
@@ -51,12 +60,14 @@
         const py = y + v.lift * 4 * h * (1 - h);
         const key = (Math.floor(py / cell) * width + half + Math.floor(pz / cell)) * width +
           half + Math.floor(px / cell);
-        if (cells[key]) {
-          const slot = cells[key] - 1;
+        const stored = coreCells ? coreCells[key] : needleCells.get(key);
+        if (stored) {
+          const slot = stored - 1;
           const count = ++data[slot + 6];
           data[slot] += (px - data[slot]) / count;
           data[slot + 1] += (pz - data[slot + 1]) / count;
           data[slot + 2] += (py - data[slot + 2]) / count;
+          data[slot + 3] += seeds[i + 3];
           continue;
         }
         if (used === data.length) {
@@ -64,10 +75,12 @@
           larger.set(data);
           data = larger;
         }
-        cells[key] = used + 1;
+        if (coreCells) coreCells[key] = used + 1;
+        else needleCells.set(key, used + 1);
         data[used] = px;
         data[used + 1] = pz;
         data[used + 2] = py;
+        data[used + 3] = seeds[i + 3];
         data[used + 4] = rgb;
         const phase = (py * .057 + (azimuth + v.angle) * .65) / tau;
         data[used + 5] = Math.floor((phase - Math.floor(phase)) * 256) & 255;
@@ -78,8 +91,16 @@
       }
     }
     for (let i = 0; i < used; i += CURRENT_STRIDE) {
+      const count = data[i + 6];
+      const meanSize = data[i + 3] / count;
       data[i + 3] = 20 / Math.max(1e-8, Math.hypot(data[i], data[i + 1])) - 1;
-      data[i + 6] = 1 + Math.min(.65, Math.log2(data[i + 6]) * .12);
+      if (i < wispOffset) {
+        data[i + 6] = 1 + Math.min(.65, Math.log2(count) * .12);
+      } else {
+        // A subpixel needle covers a fraction of its sampled pixel. Limit
+        // the gain where multiple needles overlap in the same spatial cell.
+        data[i + 6] = (.72 + .28 * Math.min(1, meanSize)) * (1 + Math.min(.32, Math.log2(count) * .075));
+      }
     }
     return { data: data.subarray(0, used), wispOffset };
   }
@@ -298,7 +319,7 @@
           const extent = Math.max(5, RADIUS * (1 - currents[i + 2] / HEIGHT));
           const facing = Math.max(-1, Math.min(1, (-rotatedX - .45 * rotatedZ) / extent));
           light *= .98 + .16 * facing;
-          alpha *= 1.18;
+          alpha *= .88;
         }
         if (wave) light *= pulse[currents[i + 2] | 0];
         const rgb = currents[i + 4] | 0;

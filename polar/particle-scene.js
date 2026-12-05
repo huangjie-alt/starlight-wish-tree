@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE: STRIDE, CURRENT_VARIANTS } = window.WishPostModel;
+  const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE: STRIDE, CURRENT_VARIANTS, BOUGH_VARIANTS } = window.WishPostModel;
   const PITCH = -0.12;
   const CAMERA = 2.6 * HEIGHT;
   const layers = { sky: 0, world: 1, meteor: 2, wave: 3, star: 4, halo: 5, currents: 6, boughs: 7 };
@@ -21,7 +21,7 @@
     uniform float uDpr, uScale, uSprite, uTime, uYaw, uLayer;
     uniform bool uBloom;
     varying mediump vec4 vColor;
-    varying mediump float vSoft;
+    varying mediump float vShape; // -1 for a round needle sample, 0 for a square star, 1 for a halo
 
     const float HEIGHT = ${HEIGHT.toFixed(1)};
     const float RADIUS = ${RADIUS.toFixed(1)};
@@ -45,7 +45,7 @@
       float size = aPoint.w * uSprite;
       vec3 color = aColor;
       float alpha = 1.0;
-      vSoft = 0.0;
+      vShape = 0.0;
       vec2 tip = project(vec3(0.0, HEIGHT + 24.0, 0.0)).xy;
 
       if (uLayer == 0.0) {
@@ -103,12 +103,13 @@
           float crest = 1.0 - abs(fract(aPoint.z * 0.009 + aPoint.x * 0.002 - uTime * 0.28) * 2.0 - 1.0);
           alpha *= 0.20 + 0.45 * smoothstep(0.18, 0.92, crest);
           if (uLayer == 7.0) {
-            // Frost catches light on the same side of the scene as each
-            // branch turns, giving overlapping fans distinct light and shade.
+            // A needle thinner than WebGL's one-pixel minimum covers only
+            // part of that pixel. Leave a little light at distant needle tips.
             float extent = max(5.0, RADIUS * (1.0 - targetY / HEIGHT));
             float facing = clamp((-plane.x - 0.45 * plane.y) / extent, -1.0, 1.0);
             color *= 0.98 + 0.16 * facing;
-            alpha *= 1.18;
+            alpha *= 0.88 * mix(0.72, 1.0, min(1.0, size * uDpr));
+            vShape = -1.0;
           }
         } else if (aPoint.z < 0.0) {
           alpha *= 0.75;
@@ -124,7 +125,7 @@
         if (uLayer == 5.0) {
           size = 150.0 * (0.4 + 0.6 * progress) * uSprite;
           alpha *= 0.48;
-          vSoft = 1.0;
+          vShape = 1.0;
         }
       } else if (uLayer == 3.0) {
         float progress = clamp((uTime - IMPACT) / 1.25, 0.0, 1.0);
@@ -142,7 +143,7 @@
         depth = 1.0;
         if (uLayer == 5.0) {
           size = starRadius * 4.4;
-          vSoft = 1.0;
+          vShape = 1.0;
           alpha *= 0.48;
         }
       }
@@ -162,12 +163,14 @@
     precision mediump float;
     uniform bool uBloom;
     varying mediump vec4 vColor;
-    varying mediump float vSoft;
+    varying mediump float vShape;
     void main() {
       vec2 p = gl_PointCoord * 2.0 - 1.0;
       float strength;
-      if (uBloom || vSoft > 0.5) {
+      if (uBloom || vShape > 0.5) {
         strength = pow(max(0.0, 1.0 - length(p)), 2.2);
+      } else if (vShape < -0.5) {
+        strength = 1.0 - smoothstep(0.35, 1.06, dot(p, p));
       } else {
         strength = 1.0 - smoothstep(0.67, 1.02, max(abs(p.x), abs(p.y)));
       }
@@ -346,12 +349,12 @@
       gl.uniform1i(uniforms.uBloom, 0);
       if (this.time >= window.WishPostModel.VORTEX) {
         gl.uniform1f(uniforms.uLayer, layers.currents);
-        this.drawCurrents(this.ranges.currents, currentYaw, 0);
+        this.drawCurrents(this.ranges.currents, CURRENT_VARIANTS, currentYaw, 0);
         // The fans of needles keep their bearings relative to the ribbon.
         const progress = clamp((this.time - IMPACT) / 1.1, 0, 1);
         const amplitude = 0.12 * progress * progress * (3 - 2 * progress);
         gl.uniform1f(uniforms.uLayer, layers.boughs);
-        this.drawCurrents(this.ranges.wisps, -this.rotation, amplitude);
+        this.drawCurrents(this.ranges.wisps, BOUGH_VARIANTS, -this.rotation, amplitude);
       }
       draw('world');
       draw('meteor');
@@ -359,10 +362,10 @@
       draw('star');
     }
 
-    drawCurrents(range, yaw, wispAmplitude) {
+    drawCurrents(range, variants, yaw, wispAmplitude) {
       const gl = this.gl;
       // Ten distinct trajectories share each seed's immutable attributes.
-      for (const variant of CURRENT_VARIANTS) {
+      for (const variant of variants) {
         const angle = yaw + variant.angle;
         gl.uniform2f(this.uniforms.uCurrentRotation, Math.cos(angle), Math.sin(angle));
         gl.uniform4f(this.uniforms.uVariation, variant.radial, variant.lift, variant.delay, wispAmplitude);

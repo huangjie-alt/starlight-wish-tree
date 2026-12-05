@@ -13,7 +13,7 @@
   const VORTEX_DURATION = 1.75;
   const TAU = 2 * Math.PI;
   const CANOPY_SEED_COUNT = 400000;
-  const SIDE_SHOOT_SEED_COUNT = 80000;
+  const SIDE_SHOOT_SEED_COUNT = 120000;
   const CURRENT_SEED_COUNT = CANOPY_SEED_COUNT + SIDE_SHOOT_SEED_COUNT;
   // Ten nearby filaments of each sampled current. The first is its original
   // centerline. Different radial, vertical and onset offsets keep them apart.
@@ -27,12 +27,16 @@
       delay: .055 * spread * (.5 + .5 * Math.cos(phi * 1.8))
     });
   }));
+  const BOUGH_VARIANTS = Object.freeze(CURRENT_VARIANTS.map(v => Object.freeze({
+    angle: v.angle * .24, radial: 1 + (v.radial - 1) * .24, lift: v.lift * .24, delay: v.delay
+  })));
   const INNER_COUNT = CURRENT_SEED_COUNT * CURRENT_VARIANTS.length;
   // GPU and software renderer share this packed vertex layout:
   // radius, angle, height, size, red, green, blue, first appearance, travel time.
   const CURRENT_STRIDE = 9;
   const pale = [[247, 252, 255], [204, 239, 255], [170, 219, 255], [137, 195, 251]];
   const current = [[83, 148, 211], [119, 190, 241], [169, 222, 252], [225, 245, 255]];
+  const needles = [[62, 112, 151], [88, 152, 191], [126, 188, 219], [175, 218, 236], [221, 242, 251]];
   const ground = [[180, 222, 251], [135, 195, 240], [98, 163, 220], [71, 130, 190], [51, 101, 164]];
 
   function leakScale(time, height) {
@@ -49,66 +53,92 @@
       return state / 4294967296;
     };
     const branches = [];
+    const shellRadius = h => RADIUS * (1 - h) ** 1.05 * (1 + .14 * Math.sin(h * TURNS * TIERS * .9));
+    // Work in each limb's radial/tangential frame. The local axes are measured
+    // in the same units, so needles retain their actual length on every side.
+    function spine(branch, u) {
+      return {
+        x: branch.start + branch.length * u,
+        z: branch.sweep * u * u,
+        y: branch.root - branch.drop * (.28 * u + .72 * u * u)
+      };
+    }
     for (let tier = 0; tier < 8; tier++) {
-      const level = .16 + tier * .115;
-      const count = Math.round(14 - 1.25 * tier);
+      const level = .145 + tier * .115;
+      const count = 22 - 2 * tier;
       const turn = tier * 2.399963 + random() * .22;
       for (let j = 0; j < count; j++) {
-        const bearing = turn + (j + .18 * (random() - .5)) * TAU / count;
-        const drop = (.105 - tier * .0083) * (.92 + .18 * random());
-        const reach = .48 + .08 * random();
-        const sweep = (random() - .5) * .28;
-        const crossing = (1 - .61) / reach;
-        const crossingHeight = level - drop * (.30 * crossing + .70 * crossing ** 2);
-        // Nudge the branch vertically so its spine emerges between two turns of the ribbon.
+        const bearing = turn + (j + .46 * (random() - .5)) * TAU / count;
+        const drop = (.082 - .0068 * tier) * (.78 + .34 * random());
+        const crossingHeight = level - drop * .69;
         const gap = TAU / STRANDS;
-        const delta = (bearing + sweep * crossing ** 2 - crossingHeight * TURNS * TAU) / gap - .5;
-        const root = level + (delta - Math.round(delta)) * gap / (TURNS * TAU);
-        const branch = {root, drop, reach, sweep, bearing, width: .78 * TAU / count};
-        // Longer lower branches contain more needles.
+        const delta = (bearing - crossingHeight * TURNS * TAU) / gap - .5;
+        const root = level + (delta - Math.round(delta)) * gap / (TURNS * TAU) + (random() - .5) * .008;
+        const start = shellRadius(root) * (.66 + .05 * random());
+        const tip = shellRadius(root - drop) * (1.045 + .078 * random());
+        const length = Math.max(3, tip - start);
+        const branch = {root: root * HEIGHT, drop: drop * HEIGHT, bearing, start, length,
+          sweep: length * (random() - .5) * .26, shoots: []};
+        const shootCount = 32 + Math.floor(7 * random());
+        for (let k = 0; k < shootCount; k++) {
+          const u = .04 + .93 * (k + .15 + .65 * random()) / shootCount;
+          const side = k % 2 ? 1 : -1;
+          const taper = Math.sqrt(1 - u);
+          const shootLength = length * (.035 + .19 * taper) * (.70 + .54 * random());
+          const swivel = .64 + random() * .58;
+          const dx = shootLength * Math.cos(swivel);
+          const dz = side * shootLength * Math.sin(swivel);
+          const dy = shootLength * (random() - .46) * .63;
+          const base = spine(branch, u);
+          // Stagger needles around the twig rather than expanding a flat fan.
+          const pins = [];
+          const pinCount = 12 + Math.floor(random() * 7);
+          const roll = random() * TAU;
+          for (let n = 0; n < pinCount; n++) {
+            const at = (.45 + n + random() * .36) / pinCount;
+            const a = roll + n * 2.399963 + (random() - .5) * .42;
+            const pinLength = (.9 + 3.3 * Math.sqrt(1 - root)) * (.52 + random() * .66) *
+              (1 - .40 * at) * (.63 + .37 * taper);
+            const forward = .48 + .22 * random();
+            const lateral = Math.sqrt(1 - forward * forward) * Math.cos(a);
+            pins.push({at,
+              x: pinLength * (forward * Math.cos(swivel) - lateral * side * Math.sin(swivel)),
+              z: pinLength * (forward * side * Math.sin(swivel) + lateral * Math.cos(swivel)),
+              y: pinLength * Math.sqrt(1 - forward * forward) * Math.sin(a),
+              frost: random()});
+          }
+          branch.shoots.push({base, dx, dz, dy, u, pins});
+        }
         for (let copy = 0; copy < Math.ceil(3 * (1 - level)) + 1; copy++) branches.push(branch);
       }
     }
 
-    return function sampleBough(interleaved = false) {
+    return function sampleBough() {
       const branch = branches[Math.floor(random() * branches.length)];
-      let distance = random();
-      let fan = 0;
-      let lift = 0;
-      let needleTip = 0;
-      // The central stem carries ten paired side shoots. Each side shoot carries
-      // smaller, paired needles; all three scales meet at exactly the same attachment point.
-      if (interleaved || random() > .12) {
-        // A second rank attaches halfway between the first rank's joints.
-        // Its shorter, wider sprays fill the sides while keeping the bough tip clear.
-        const joint = (interleaved ? .025 : .075) + Math.floor(random() * 10) * .10;
-        const side = random() < .5 ? -1 : 1;
-        const reach = interleaved ? .24 : .29;
-        const length = Math.min(1 - joint, reach * (1 - joint) + .055);
-        const taper = Math.sqrt(1 - joint);
-        let along = random();
-        if (random() > .23) {
-          along = (.4 + Math.floor(random() * 7)) / 7.7;
-          needleTip = random();
-          const sideOfShoot = random() < .5 ? -1 : 1;
-          const needle = needleTip * (1 - .57 * along) * taper;
-          along += needle * .15;
-          fan = sideOfShoot * branch.width * needle * .17;
-          lift = (.01 + .032 * (1 - branch.root)) * needle *
-            (sideOfShoot > 0 ? 1 : -.68);
-        }
-        distance = joint + length * along;
-        fan += side * branch.width * (interleaved ? .66 : .53) * taper * along;
-        lift += branch.drop * taper * (.24 * Math.sin(Math.PI * along) + .19 * side * along);
-        if (interleaved) lift -= .14 * branch.drop * taper * along;
+      let x, z, y, frost = 0;
+      if (random() < .05) {
+        ({x, z, y} = spine(branch, random()));
+      } else {
+        const shoot = branch.shoots[Math.floor(random() * branch.shoots.length)];
+        const pin = shoot.pins[Math.floor(random() * shoot.pins.length)];
+        const onPin = random() < .89;
+        const at = onPin ? pin.at : random();
+        const along = onPin ? random() : 0;
+        x = shoot.base.x + shoot.dx * at + pin.x * along;
+        z = shoot.base.z + shoot.dz * at + pin.z * along;
+        y = shoot.base.y + shoot.dy * at + pin.y * along;
+        frost = .17 * shoot.u + .14 * at + .27 * pin.frost + .46 * along;
       }
-      const h = Math.max(.01, Math.min(.995, branch.root -
-        branch.drop * (.30 * distance + .70 * distance ** 2) + lift + (random() - .5) * .0022));
-      const angle = branch.bearing + branch.sweep * distance ** 2 + fan + (random() - .5) * .008;
+      const h = Math.max(.007, Math.min(.993, y / HEIGHT));
+      const angle = branch.bearing + Math.atan2(z, x);
       const shell = 1 + .14 * Math.sin(h * TURNS * TIERS * .9);
-      const radius = shell * (.61 + branch.reach * distance + (random() - .5) * .008);
-      const frost = .62 * distance + .28 * needleTip + .22 * random();
-      return {h, angle, radius, color: current[frost > .84 ? 3 : frost > .57 ? 2 : frost > .33 ? 1 : 0]};
+      const relativeRadius = Math.hypot(x, z) / (RADIUS * (1 - h) ** 1.05 * shell);
+      // Ease the longest ends back toward the ribbon without clipping needles
+      // to a common boundary where they would appear fused in the silhouette.
+      const outside = Math.max(0, relativeRadius - 1.015);
+      const radius = shell * (relativeRadius - outside + .19 * outside / (.19 + outside));
+      const color = needles[frost > .87 ? 4 : frost > .68 ? 3 : frost > .47 ? 2 : frost > .30 ? 1 : 0];
+      return {h, angle, radius, color, size: .42 + .28 * random() ** 1.8};
     };
   }
 
@@ -192,13 +222,13 @@
       const row = bough ? --leakSeedStart : coreCount++;
       const size = pick(sizes);
       const dustColor = shade(current, dustWeights);
-      writeCurrent(row, h, angle, radius, size, bough ? bough.color : dustColor);
+      writeCurrent(row, h, angle, radius, bough ? bough.size : size, bough ? bough.color : dustColor);
       // Continue generating the scenery from its original 40k-edition seed.
       if (i === 39999) sceneryState = state;
     }
     for (let row = CANOPY_SEED_COUNT; row < CURRENT_SEED_COUNT; ++row) {
-      const {h, angle, radius, color} = sampleBough(true);
-      writeCurrent(row, h, angle, radius, pick(sizes), color);
+      const {h, angle, radius, size, color} = sampleBough();
+      writeCurrent(row, h, angle, radius, size, color);
     }
     state = sceneryState;
     const floorRadius = RADIUS * 3.6;
@@ -249,7 +279,7 @@
   }
 
   window.WishPostModel = Object.freeze({
-    build, leakScale, HEIGHT, RADIUS, INNER_COUNT, CURRENT_SEED_COUNT, CURRENT_VARIANTS,
+    build, leakScale, HEIGHT, RADIUS, INNER_COUNT, CURRENT_SEED_COUNT, CURRENT_VARIANTS, BOUGH_VARIANTS,
     CURRENT_STRIDE, VORTEX, VORTEX_DURATION, METEOR: 2.3, IMPACT: 3.5,
     TIP_HEIGHT: HEIGHT + 24, PULSE_SPEED: 620, PULSE_WIDTH: 68, WAVE_DURATION: 1.25, FLASH_DURATION: 0.32
   });
