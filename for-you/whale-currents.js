@@ -57,7 +57,7 @@ const WhaleCurrents = (() => {
         canvas.width=width; canvas.height=bandHeight;
         const ctx=canvas.getContext('2d'), pixels=ctx.createImageData(width,bandHeight);
         const bins=new Float32Array(width*bandHeight);
-        const glints=[], beacons=[];
+        const glints=[], beacons=[], leaders=[null,null];
         let seed=19031+i*13871;
         const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
         // Two pulses per belt. Each one has a compact leading edge, several
@@ -81,13 +81,16 @@ const WhaleCurrents = (() => {
           // These are larger members of this same grain population.
           if(j%2707===0) glints.push([col,row,haze?.40:.35+.9*(1-q)]);
           if(j%37907===0 && !haze) beacons.push({along:col/resolution,across:row/resolution-18,power:.55+.65*(1-q)});
+          if(!haze && strand===0 && (!leaders[half] || behind<leaders[half].behind)) {
+            leaders[half]={along:col/resolution,across:row/resolution-18,power:2.6,behind};
+          }
         }
         for(let k=0;k<bins.length;k++) {
           const mass=bins[k];
           if(!mass) continue;
           const hot=mass/(mass+13), a=k*4;
           for(let c=0;c<3;c++) pixels.data[a+c]=r.tint[c]+(255-r.tint[c])*hot*hot*.91;
-          pixels.data[a+3]=Math.round(244*mass/(mass+8));
+          pixels.data[a+3]=Math.round(253*mass/(mass+3.4));
         }
         ctx.putImageData(pixels,0,0);
         for(const [col,row,light] of glints) {
@@ -97,7 +100,7 @@ const WhaleCurrents = (() => {
           ctx.fillStyle='#dbf8ff'; ctx.globalAlpha=Math.min(1,light);
           ctx.fillRect(col-1.5*light,row-light,3.8*light,2.9*light);
         }
-        r.canvas=canvas; r.count=n; r.beacons=beacons;
+        r.canvas=canvas; r.count=n; r.beacons=beacons.concat(leaders.filter(Boolean));
         deposited+=n;
       });
       this.count=deposited;
@@ -153,7 +156,8 @@ const WhaleCurrents = (() => {
           ctx.globalAlpha=opacity*life*flash;
           const size=10*b.power;
           ctx.drawImage(glow,bx-size/2,by-size/2,size,size);
-          ctx.fillStyle='#ebfcff'; ctx.fillRect(bx-.8,by-.56,1.7,1.15);
+          ctx.fillStyle='#ebfcff';
+          ctx.beginPath(); ctx.arc(bx,by,.84*b.power,0,tau); ctx.fill();
         }
         ctx.restore();
       }
