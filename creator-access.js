@@ -30,31 +30,31 @@
     document.documentElement.classList.remove('opening-gift');
     const input = document.getElementById('creatorPin');
     const status = document.getElementById('creatorStatus');
-    const button = form.querySelector('button');
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (button.disabled) return;
-      if (!/^\d{4}$/.test(input.value)) {
-        status.textContent = '请输入四位数字制作口令。';
-        input.focus();
+    let revision = 0;
+    form.addEventListener('submit', event => event.preventDefault());
+    input.addEventListener('input', async () => {
+      const attempt = ++revision;
+      const code = input.value;
+      if (!/^\d{4}$/.test(code)) {
+        status.textContent = /\D/.test(code) ? '请输入四位数字密码。' : '';
         return;
       }
       if (!window.crypto?.subtle || !window.WishCreatorPayload) {
         status.textContent = '制作页未能加载。请用系统浏览器打开原制作链接，再试一次。';
         return;
       }
-      button.disabled = true;
       status.textContent = '正在解锁…';
       let editor;
       try {
-        editor = await unlockForm(input.value);
+        editor = await unlockForm(code);
       } catch (error) {
-        button.disabled = false;
-        status.textContent = error.name === 'OperationError' ? '口令不正确，请重新输入。' : '解锁失败，请刷新后重试。';
+        if (attempt !== revision) return;
+        status.textContent = error.name === 'OperationError' ? '密码不正确，请重新输入。' : '解锁失败，请刷新后重试。';
         input.focus();
         input.select();
         return;
       }
+      if (attempt !== revision) return;
       input.value = '';
       form.replaceWith(editor);
       startPage('');

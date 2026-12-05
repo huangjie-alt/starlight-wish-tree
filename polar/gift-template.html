@@ -66,8 +66,7 @@ h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.18; letter-spa
 .wish-form label, .share-panel label { display: block; margin: 0 0 10px; color: #f4dce9; font-size: 14px; font-weight: 600; }
 .wish-form textarea, .creator-gate input, .share-panel input { display: block; width: 100%; border: 1px solid rgba(255,186,220,.23); border-radius: 14px; outline: none; background: rgba(9,5,11,.84); color: #fff7fb; }
 .creator-gate input { min-height: 48px; padding: 10px 16px; font-size: 16px; }
-.creator-gate .primary-button { flex-shrink: 0; }
-.creator-gate .primary-button:disabled { opacity: .65; }
+.creator-gate [role="status"]:not(:empty) { display: block; margin-top: 12px; font-size: 14px; }
 .wish-form textarea { min-height: 120px; padding: 16px 18px; resize: vertical; line-height: 1.65; font-size: 16px; }
 .wish-form textarea::placeholder { color: #a07d91; }
 .wish-form textarea:focus, .creator-gate input:focus, .share-panel input:focus { border-color: #ff9fcb; box-shadow: 0 0 0 3px rgba(255,111,181,.14); }
@@ -552,12 +551,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <p class="intro">写下祝福，送给想一起看极光的人。</p>
           <p class="landscape-hint">手机端请横屏观看。竖屏锁定时，点亮后向左横握手机即可。</p>
           <form id="creatorGate" class="wish-form creator-gate" novalidate>
-            <label for="creatorPin">制作口令</label>
-            <input id="creatorPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" enterkeyhint="go" placeholder="输入交付包里的四位数字" aria-describedby="creatorStatus" required />
-            <div class="wish-form__footer">
-              <span id="creatorStatus" role="status"></span>
-              <button class="primary-button" type="submit">进入制作</button>
-            </div>
+            <label for="creatorPin">制作密码</label>
+            <input id="creatorPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" enterkeyhint="done" placeholder="输入四位密码，自动进入" aria-describedby="creatorStatus" required />
+            <span id="creatorStatus" role="status"></span>
           </form>
         </div>
       </section>
@@ -1922,31 +1918,31 @@ window.WishCreatorPayload = {"iterations":600000,"salt":"dlFAbcXL3oYhhtlOH9Bl9w=
     document.documentElement.classList.remove('opening-gift');
     const input = document.getElementById('creatorPin');
     const status = document.getElementById('creatorStatus');
-    const button = form.querySelector('button');
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (button.disabled) return;
-      if (!/^\d{4}$/.test(input.value)) {
-        status.textContent = '请输入四位数字制作口令。';
-        input.focus();
+    let revision = 0;
+    form.addEventListener('submit', event => event.preventDefault());
+    input.addEventListener('input', async () => {
+      const attempt = ++revision;
+      const code = input.value;
+      if (!/^\d{4}$/.test(code)) {
+        status.textContent = /\D/.test(code) ? '请输入四位数字密码。' : '';
         return;
       }
       if (!window.crypto?.subtle || !window.WishCreatorPayload) {
         status.textContent = '制作页未能加载。请用系统浏览器打开原制作链接，再试一次。';
         return;
       }
-      button.disabled = true;
       status.textContent = '正在解锁…';
       let editor;
       try {
-        editor = await unlockForm(input.value);
+        editor = await unlockForm(code);
       } catch (error) {
-        button.disabled = false;
-        status.textContent = error.name === 'OperationError' ? '口令不正确，请重新输入。' : '解锁失败，请刷新后重试。';
+        if (attempt !== revision) return;
+        status.textContent = error.name === 'OperationError' ? '密码不正确，请重新输入。' : '解锁失败，请刷新后重试。';
         input.focus();
         input.select();
         return;
       }
+      if (attempt !== revision) return;
       input.value = '';
       form.replaceWith(editor);
       startPage('');

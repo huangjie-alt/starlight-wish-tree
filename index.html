@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="写下祝福，看粉紫星尘汇聚成圣诞树。" />
     <title>写给你的星光圣诞树</title>
-    <link rel="stylesheet" href="./style.css?v=gate1" />
+    <link rel="stylesheet" href="./style.css?v=auto2" />
   </head>
   <body>
     <main class="screen" aria-label="星光圣诞树">
@@ -41,12 +41,9 @@
           <p class="intro">写下一句祝福，看粉紫星尘在黑夜里汇聚成圣诞树，再把这份心意送给 TA。</p>
           <p class="landscape-hint">手机端请横屏观看。竖屏锁定时，点亮后向左横握手机即可。</p>
           <form id="creatorGate" class="wish-form creator-gate" novalidate>
-            <label for="creatorPin">制作口令</label>
-            <input id="creatorPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" enterkeyhint="go" placeholder="输入交付包里的四位数字" aria-describedby="creatorStatus" required />
-            <div class="wish-form__footer">
-              <span id="creatorStatus" role="status"></span>
-              <button class="primary-button" type="submit">进入制作</button>
-            </div>
+            <label for="creatorPin">制作密码</label>
+            <input id="creatorPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" enterkeyhint="done" placeholder="输入四位密码，自动进入" aria-describedby="creatorStatus" required />
+            <span id="creatorStatus" role="status"></span>
           </form>
         </div>
       </section>
@@ -82,7 +79,7 @@
     <script src="./wish-links.js?v=gate1"></script>
     <script src="./gift-file.js?v=gift-cards"></script>
     <script src="./creator-payload.js?v=gate1"></script>
-    <script src="./creator-access.js?v=gate1"></script>
+    <script src="./creator-access.js?v=auto2"></script>
     <script src="./gift-qr.js?v=gift-qr"></script>
     <script src="./app.js?v=gate1"></script>
   </body>
