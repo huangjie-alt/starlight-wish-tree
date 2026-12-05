@@ -58,7 +58,7 @@
     { at: 0, html: '' },
     { at: 0, html: '<span class="code-keyword">const</span> turns = 5.4;' },
     { at: 0, html: '<span class="code-keyword">const</span> strands = 3;' },
-    { at: 0, html: '<span class="code-keyword">const</span> dust = scatter(40000);' },
+    { at: 0, html: `<span class="code-keyword">const</span> dust = scatter(${window.WishPostModel.INNER_COUNT});` },
     { at: 0, html: '<span class="code-keyword">const</span> tree = pine(strands, turns);' },
     { at: 0, html: '' },
     { at: .15, html: 'ground.rings(16);' },

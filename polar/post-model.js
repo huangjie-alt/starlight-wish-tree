@@ -12,7 +12,10 @@
   const VORTEX = 0.45;
   const VORTEX_DURATION = 1.75;
   const TAU = 2 * Math.PI;
-  const INNER_COUNT = 40000;
+  const INNER_COUNT = 400000;
+  // GPU and software renderer share this packed vertex layout:
+  // radius, angle, height, size, red, green, blue, first appearance, travel time.
+  const CURRENT_STRIDE = 9;
   const pale = [[247, 252, 255], [204, 239, 255], [170, 219, 255], [137, 195, 251]];
   const current = [[83, 148, 211], [119, 190, 241], [169, 222, 252], [225, 245, 255]];
   const ground = [[180, 222, 251], [135, 195, 240], [98, 163, 220], [71, 130, 190], [51, 101, 164]];
@@ -39,8 +42,8 @@
     const floorWeights = [0.3, 0.3, 0.2, 0.12, 0.08];
     const ringWeights = [0.32, 0.3, 0.24, 0.14];
     const points = [];
-    function add(radius, angle, y, size, color, appear, duration, inner = false) {
-      points.push({radius, angle, y, size, color, appear, duration, inner});
+    function add(radius, angle, y, size, color, appear, duration) {
+      points.push({radius, angle, y, size, color, appear, duration, inner: false});
     }
     const profile = h => RADIUS * (1 - h) ** 1.05;
 
@@ -61,22 +64,37 @@
 
     // Curved, narrow streams leave dark gaps between the folds of the inner canopy.
     // A quarter of the interior stars drift between those streams as fine powder.
+    const currents = new Float32Array(INNER_COUNT * CURRENT_STRIDE);
+    const sizes = [.65, .85, 1.12];
+    const streams = Array.from({length: 23}, (_, i) => {
+      const phase = i * TAU / 23;
+      return {phase, winding: 8.5 + 2.2 * Math.cos(phase * 3)};
+    });
+    let sceneryState;
     for (let i = 0; i < INNER_COUNT; ++i) {
       const h = 1 - (1 - random()) ** 0.64;
-      const stream = i % 23;
-      const phase = stream * TAU / 23;
-      const winding = h * (8.5 + 2.2 * Math.cos(phase * 3));
-      let angle = phase + winding + .45 * Math.sin(8 * h + phase) + between(-.095, .095);
+      const {phase, winding} = streams[i % streams.length];
+      let angle = phase + h * winding + .45 * Math.sin(8 * h + phase) + between(-.095, .095);
       let radius = .65 + .115 * Math.sin(4 * h + phase * 5) + between(-.048, .048);
       if (i % 4 === 0) {
         angle = random() * TAU;
         radius = between(.2, .84);
       }
-      add(profile(h) * radius, angle, h * HEIGHT,
-        pick([.65, .85, 1.12]), shade(current, dustWeights), VORTEX + between(0, .7),
-        VORTEX_DURATION * between(.85, 1.2), true);
+      const offset = i * CURRENT_STRIDE;
+      currents[offset] = profile(h) * radius;
+      currents[offset + 1] = angle;
+      currents[offset + 2] = h * HEIGHT;
+      currents[offset + 3] = pick(sizes);
+      const color = shade(current, dustWeights);
+      currents[offset + 4] = color[0] / 255;
+      currents[offset + 5] = color[1] / 255;
+      currents[offset + 6] = color[2] / 255;
+      currents[offset + 7] = VORTEX + between(0, .7);
+      currents[offset + 8] = VORTEX_DURATION * between(.85, 1.2);
+      // Continue generating the scenery from its original 40k-edition seed.
+      if (i === 39999) sceneryState = state;
     }
-
+    state = sceneryState;
     const floorRadius = RADIUS * 3.6;
     for (let i = 0; i < 2200; ++i) {
       const radius = random() ** 0.45 * floorRadius;
@@ -121,11 +139,11 @@
       return {x: random(), y: random() * 0.92, size: bright ? pick([2, 3]) : pick([1, 1, 2]),
         alpha: (bright ? between(180, 255) : between(60, 190)) / 255};
     });
-    return {points, star, sky};
+    return {points, currents, star, sky};
   }
 
   window.WishPostModel = Object.freeze({
-    build, HEIGHT, RADIUS, INNER_COUNT, VORTEX, VORTEX_DURATION, METEOR: 2.3, IMPACT: 3.5,
+    build, HEIGHT, RADIUS, INNER_COUNT, CURRENT_STRIDE, VORTEX, VORTEX_DURATION, METEOR: 2.3, IMPACT: 3.5,
     TIP_HEIGHT: HEIGHT + 24, PULSE_SPEED: 620, PULSE_WIDTH: 68, WAVE_DURATION: 1.25, FLASH_DURATION: 0.32
   });
 })();

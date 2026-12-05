@@ -3,10 +3,9 @@
 (() => {
   'use strict';
 
-  const { HEIGHT, RADIUS, METEOR, IMPACT } = window.WishPostModel;
+  const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE: STRIDE } = window.WishPostModel;
   const PITCH = -0.12;
   const CAMERA = 2.6 * HEIGHT;
-  const STRIDE = 9;
   const layers = { sky: 0, world: 1, meteor: 2, wave: 3, star: 4, halo: 5, currents: 6 };
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -16,7 +15,7 @@
     attribute vec3 aColor;
     attribute vec2 aTiming;
 
-    uniform vec2 uViewport;
+    uniform vec2 uViewport, uCurrentRotation;
     uniform float uDpr, uScale, uSprite, uTime, uYaw, uLayer;
     uniform bool uBloom;
     varying mediump vec4 vColor;
@@ -53,13 +52,30 @@
         depth = 0.0;
       } else if (uLayer == 1.0 || uLayer == 6.0) {
         float age = uTime - aTiming.x;
-        float progress = clamp(age / aTiming.y, 0.0, 1.0);
-        float remaining = pow(1.0 - progress, 2.4);
-        float radius = mix(aPoint.x, 20.0, remaining);
-        float angle = aPoint.y - remaining * 2.0 - uYaw;
-        if (uLayer == 6.0) angle += max(0.0, uTime - IMPACT) * 0.10;
+        float remaining = 0.0;
+        if (uTime < IMPACT) {
+          remaining = pow(1.0 - clamp(age / aTiming.y, 0.0, 1.0), 2.4);
+        }
+        vec2 plane;
+        if (uLayer == 6.0) {
+          // Current vertices are uploaded in Cartesian coordinates. The finished
+          // tree rotates as a unit, so its 400k vertices share one sine/cosine.
+          plane = aPoint.xy;
+          if (remaining > 0.0) {
+            float radius = max(length(plane), 0.0001);
+            float offset = -2.0 * remaining;
+            plane *= mix(radius, 20.0, remaining) / radius;
+            plane = mat2(cos(offset), sin(offset), -sin(offset), cos(offset)) * plane;
+          }
+          plane = mat2(uCurrentRotation.x, uCurrentRotation.y,
+                       -uCurrentRotation.y, uCurrentRotation.x) * plane;
+        } else {
+          float radius = mix(aPoint.x, 20.0, remaining);
+          float angle = aPoint.y - remaining * 2.0 - uYaw;
+          plane = radius * vec2(cos(angle), sin(angle));
+        }
         float y = mix(aPoint.z, -4.0, remaining);
-        vec4 p = project(vec3(cos(angle) * radius, y, sin(angle) * radius));
+        vec4 p = project(vec3(plane.x, y, plane.y));
         pos = p.xy;
         depth = p.w;
         size *= (0.6 + 0.8 * depth) * p.z;
@@ -72,8 +88,8 @@
         color = min(vec3(1.0), (color + 0.6 * fresh) * (0.42 + 0.85 * depth) * (1.0 + pulse));
         alpha = step(0.0, age);
         if (uLayer == 6.0) {
-          float crest = 0.5 + 0.5 * cos(aPoint.z * 0.057 + aPoint.y * 0.65 - uTime * 1.8);
-          alpha *= 0.40 + 0.48 * crest * crest;
+          float crest = 1.0 - abs(fract(aPoint.z * 0.009 + aPoint.x * 0.002 - uTime * 0.28) * 2.0 - 1.0);
+          alpha *= 0.24 + 0.43 * smoothstep(0.18, 0.92, crest);
         } else if (aPoint.z < 0.0) {
           alpha *= 0.75;
         }
@@ -176,8 +192,7 @@
     }
     group('sky', () => model.sky.forEach(p => add(p.x, p.y, 0, p.size, [219, 236, 255], p.alpha)));
     const addPoint = p => add(p.radius, p.angle, p.y, p.size, p.color, p.appear, p.duration);
-    group('world', () => model.points.filter(p => !p.inner).forEach(addPoint));
-    group('currents', () => model.points.filter(p => p.inner).forEach(addPoint));
+    group('world', () => model.points.forEach(addPoint));
     group('meteor', () => {
       for (let j = 47; j >= 0; j--) add(j, 0, 0, j ? 4.2 : 6, j ? [141, 206, 255] : [236, 249, 255]);
     });
@@ -186,7 +201,14 @@
     });
     group('star', () => model.star.forEach(p => add(p.x, p.y, 0, 2, [246, 253, 255])));
     group('halo', () => add(0, 0, 0, 1, [139, 207, 255]));
-    return { data: new Float32Array(data), ranges };
+    const currents = model.currents;
+    for (let i = 0; i < currents.length; i += STRIDE) {
+      const radius = currents[i], angle = currents[i + 1];
+      currents[i] = radius * Math.cos(angle);
+      currents[i + 1] = radius * Math.sin(angle);
+    }
+    ranges.currents = { first: data.length / STRIDE, count: currents.length / STRIDE };
+    return { data: new Float32Array(data), currents, ranges };
   }
 
   class TreeParticleScene {
@@ -204,19 +226,21 @@
 
       const gl = this.gl;
       this.program = makeProgram(gl);
-      const { data, ranges } = vertexData(window.WishPostModel.build());
+      const { data, currents, ranges } = vertexData(window.WishPostModel.build());
       this.ranges = ranges;
       this.buffer = gl.createBuffer();
       gl.useProgram(this.program);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, data.byteLength + currents.byteLength, gl.STATIC_DRAW);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+      gl.bufferSubData(gl.ARRAY_BUFFER, data.byteLength, currents);
       for (const [name, size, offset] of [['aPoint', 4, 0], ['aColor', 3, 4], ['aTiming', 2, 7]]) {
         const location = gl.getAttribLocation(this.program, name);
         gl.enableVertexAttribArray(location);
         gl.vertexAttribPointer(location, size, gl.FLOAT, false, STRIDE * 4, offset * 4);
       }
       this.uniforms = Object.fromEntries(['uViewport', 'uDpr', 'uScale', 'uSprite', 'uTime',
-        'uYaw', 'uLayer', 'uBloom'].map(name => [name, gl.getUniformLocation(this.program, name)]));
+        'uYaw', 'uCurrentRotation', 'uLayer', 'uBloom'].map(name => [name, gl.getUniformLocation(this.program, name)]));
       gl.enable(gl.BLEND);
       gl.depthFunc(gl.LEQUAL);
       this.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, window.devicePixelRatio);
@@ -231,12 +255,14 @@
       if (this.canvas.width !== w) this.canvas.width = w;
       if (this.canvas.height !== h) this.canvas.height = h;
       if (this.available) this.gl.viewport(0, 0, w, h);
+      this.stillPainted = false;
     }
 
-    setReducedMotion(value) { this.reducedMotion = Boolean(value); }
+    setReducedMotion(value) { this.reducedMotion = Boolean(value); this.stillPainted = false; }
     start(nowMs = performance.now()) {
       this.started = true;
       this.startAt = nowMs;
+      this.stillPainted = false;
     }
     getMetrics() {
       return {
@@ -257,7 +283,7 @@
     }
 
     render(nowMs = performance.now()) {
-      if (!this.available) return;
+      if (!this.available || !this.started || (this.reducedMotion && this.stillPainted)) return;
       const gl = this.gl;
       const elapsed = this.started ? Math.max(0, (nowMs - this.startAt) / 1000) : 0;
       this.time = this.started && this.reducedMotion ? 20 : elapsed;
@@ -266,7 +292,7 @@
       const flash = flashAge < 0 ? 0 : 42 / 255 * Math.pow(Math.max(0, 1 - flashAge / 0.32), 2.6);
       gl.clearColor(flash * .84, flash * .94, flash, flash);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      if (!this.started) return;
+      this.stillPainted = this.reducedMotion;
 
       const uniforms = this.uniforms;
       gl.useProgram(this.program);
@@ -276,6 +302,8 @@
       gl.uniform1f(uniforms.uSprite, clamp(this.height / 760, 0.45, 1.6));
       gl.uniform1f(uniforms.uTime, this.time);
       gl.uniform1f(uniforms.uYaw, this.rotation % (2 * Math.PI));
+      const currentYaw = -this.rotation + Math.max(0, this.time - IMPACT) * .10;
+      gl.uniform2f(uniforms.uCurrentRotation, Math.cos(currentYaw), Math.sin(currentYaw));
 
       const draw = name => {
         const { first, count } = this.ranges[name];
@@ -295,7 +323,7 @@
       gl.enable(gl.DEPTH_TEST);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform1i(uniforms.uBloom, 0);
-      draw('currents');
+      if (this.time >= window.WishPostModel.VORTEX) draw('currents');
       draw('world');
       draw('meteor');
       draw('wave');

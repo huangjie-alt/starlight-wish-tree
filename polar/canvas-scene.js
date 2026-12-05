@@ -3,12 +3,41 @@
 (() => {
   'use strict';
 
-  const { HEIGHT, RADIUS, METEOR, IMPACT, build } = window.WishPostModel;
+  const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE, build } = window.WishPostModel;
   const cameraDistance = HEIGHT * 2.6;
   const pitchCos = Math.cos(-0.12);
   const pitchSin = Math.sin(-0.12);
   const clamp = value => Math.max(0, Math.min(1, value));
   const spin = t => t < 2 ? t * t / 4 : t - 1;
+  const tau = Math.PI * 2;
+  const easeSteps = 1024;
+  const remainingHeight = new Float32Array(easeSteps + 1);
+  const turnCos = new Float32Array(easeSteps + 1);
+  const turnSin = new Float32Array(easeSteps + 1);
+  for (let step = 0; step <= easeSteps; step++) {
+    const remaining = (1 - step / easeSteps) ** 2.4;
+    remainingHeight[step] = remaining;
+    turnCos[step] = Math.cos(-2 * remaining);
+    turnSin[step] = Math.sin(-2 * remaining);
+  }
+
+  // This renderer owns its model instance. Reuse its packed buffer for the
+  // steady-state Cartesian coordinates and byte-sized shimmer phase.
+  function prepareCurrents(data) {
+    for (let i = 0; i < data.length; i += CURRENT_STRIDE) {
+      const radius = data[i];
+      const angle = data[i + 1];
+      const phase = (data[i + 2] * .057 + angle * .65) / tau;
+      data[i] = radius * Math.cos(angle);
+      data[i + 1] = radius * Math.sin(angle);
+      data[i + 3] = 20 / Math.max(radius, 1e-8) - 1;
+      data[i + 4] = (Math.round(data[i + 4] * 255) << 16) |
+        (Math.round(data[i + 5] * 255) << 8) | Math.round(data[i + 6] * 255);
+      data[i + 5] = Math.floor((phase - Math.floor(phase)) * 256) & 255;
+      data[i + 8] = 1 / data[i + 8];
+    }
+    return data;
+  }
 
   class CanvasParticleScene {
     constructor(canvas) {
@@ -21,14 +50,18 @@
       this.lastPaint = -Infinity;
       if (!this.available) return;
 
-      const { points, star, sky } = build();
+      const { points, currents, star, sky } = build();
       this.points = points;
       for (const p of points) {
         p.x = p.radius * Math.cos(p.angle);
         p.z = p.radius * Math.sin(p.angle);
-        const phase = p.y * .057 + p.angle * .65;
-        p.waveSin = Math.sin(phase);
-        p.waveCos = Math.cos(phase);
+      }
+      this.currents = prepareCurrents(currents);
+      this.shimmer = new Float32Array(256);
+      this.pulse = new Float32Array(HEIGHT + 1);
+      this.assemblyEnds = 0;
+      for (let i = 0; i < currents.length; i += CURRENT_STRIDE) {
+        this.assemblyEnds = Math.max(this.assemblyEnds, currents[i + 7] + 1 / currents[i + 8] + .35);
       }
       this.star = star;
       this.sky = sky;
@@ -120,9 +153,6 @@
       const angle = spin(t);
       const cosine = Math.cos(angle);
       const sine = Math.sin(angle);
-      const innerYaw = angle - Math.max(0, t - IMPACT) * .10;
-      const innerCos = Math.cos(innerYaw), innerSin = Math.sin(innerYaw);
-      const waveCos = Math.cos(t * 1.8), waveSin = Math.sin(t * 1.8);
       const wave = t >= IMPACT && t < IMPACT + 1.5;
       const waveFront = (t - IMPACT) * 620;
       for (const p of this.points) {
@@ -140,8 +170,7 @@
           y -= (p.y + 4) * remaining;
           z = radius * Math.sin(bearing);
         }
-        const c = p.inner ? innerCos : cosine, s = p.inner ? innerSin : sine;
-        if (!this.project(x * c + z * s, y, -x * s + z * c)) continue;
+        if (!this.project(x * cosine + z * sine, y, -x * sine + z * cosine)) continue;
         const near = clamp(.5 + this.depth / (2.7 * RADIUS));
         let light = .42 + .85 * near;
         if (wave) {
@@ -149,15 +178,67 @@
           light *= 1 + 1.3 * Math.exp(-.5 * delta * delta);
         }
         const fresh = 153 * clamp(1 - (elapsed - p.duration) / .35);
-        let alpha = p.y < 0 ? .75 : 1;
-        if (p.inner) {
-          const crest = .5 + .5 * (p.waveCos * waveCos + p.waveSin * waveSin);
-          alpha = .4 + .48 * crest * crest;
-        }
+        const alpha = p.y < 0 ? .75 : 1;
         const color = rgba((p.color[0] + fresh) * light, (p.color[1] + fresh) * light,
           (p.color[2] + fresh) * light, alpha);
         const side = p.size * (.6 + .8 * near) * this.perspective * this.pixelScale;
         this.putSquare(this.px, this.py, Math.max(1, Math.round(side)), this.depth, color);
+      }
+    }
+
+    drawCurrents(t) {
+      if (t < window.WishPostModel.VORTEX) return;
+      const yaw = spin(t) - Math.max(0, t - IMPACT) * .10;
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      const {currents, pixels, depthBuffer, shimmer, pulse, w, h} = this;
+      for (let i = 0; i < shimmer.length; i++) {
+        const crest = .5 + .5 * Math.cos(i * tau / 256 - t * 1.8);
+        shimmer[i] = .35 + .5 * crest * crest;
+      }
+      const wave = t >= IMPACT && t < IMPACT + 1.5;
+      if (wave) {
+        const front = (t - IMPACT) * 620;
+        for (let y = 0; y < pulse.length; y++) {
+          const offset = (front - (HEIGHT - y)) / 68;
+          pulse[y] = 1 + 1.3 * Math.exp(-.5 * offset * offset);
+        }
+      }
+      const forming = t < this.assemblyEnds;
+      const pixelProjection = this.scale * cameraDistance;
+      for (let i = 0; i < currents.length; i += CURRENT_STRIDE) {
+        let x = currents[i], z = currents[i + 1], y = currents[i + 2];
+        let fresh = 0;
+        if (forming) {
+          const elapsed = t - currents[i + 7];
+          if (elapsed < 0) continue;
+          const progress = elapsed * currents[i + 8];
+          if (progress < 1) {
+            const step = (progress * easeSteps) | 0;
+            const remaining = remainingHeight[step];
+            const radiusScale = 1 + currents[i + 3] * remaining;
+            const turnedX = (x * turnCos[step] - z * turnSin[step]) * radiusScale;
+            z = (z * turnCos[step] + x * turnSin[step]) * radiusScale;
+            x = turnedX;
+            y -= (y + 4) * remaining;
+            fresh = 153;
+          } else {
+            fresh = 153 * clamp(1 - (elapsed - 1 / currents[i + 8]) / .35);
+          }
+        }
+        const rotatedZ = z * c - x * s;
+        const depth = -(y * pitchSin + rotatedZ * pitchCos);
+        const projection = pixelProjection / (cameraDistance - depth);
+        const px = (w * .5 + (x * c + z * s) * projection) | 0;
+        const py = (h * .5 - (y * pitchCos - rotatedZ * pitchSin - HEIGHT * .42) * projection) | 0;
+        if (px < 0 || px >= w || py < 0 || py >= h) continue;
+        const index = py * w + px;
+        if (depth < depthBuffer[index]) continue;
+        depthBuffer[index] = depth;
+        let light = .42 + .85 * clamp(.5 + depth / (2.7 * RADIUS));
+        if (wave) light *= pulse[currents[i + 2] | 0];
+        const rgb = currents[i + 4] | 0;
+        pixels[index] = rgba(((rgb >> 16) + fresh) * light, (((rgb >> 8) & 255) + fresh) * light,
+          ((rgb & 255) + fresh) * light, shimmer[currents[i + 5]]);
       }
     }
 
@@ -246,6 +327,7 @@
       this.drawSky(this.time);
       if (this.started) {
         this.drawVortex(this.time);
+        this.drawCurrents(this.time);
         this.drawImpact(this.time);
         this.drawTip(this.time);
       }
