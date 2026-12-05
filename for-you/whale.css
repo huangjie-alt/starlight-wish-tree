@@ -1,0 +1,65 @@
+@font-face {
+  font-family: "Starlight";
+  src: url("../ZCOOLXiaoWei-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+html { color-scheme: dark; background: #080d20; }
+body { margin: 0; color: #dfecff; font-family: "Starlight", "Songti SC", "SimSun", serif; }
+.night {
+  position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; overflow: hidden;
+  display: grid; align-items: center;
+  background:
+    radial-gradient(ellipse at 26% 44%, #17294e 0%, transparent 56%),
+    radial-gradient(ellipse at 70% 102%, #182138 0%, transparent 48%),
+    linear-gradient(148deg, #0c162e, #080e20 50%, #060a18);
+}
+#stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.spread {
+  position: relative; width: 100%; max-width: 1780px; margin: auto; padding: 9vh 5vw;
+  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  align-items: center; gap: 5vw;
+}
+.whale { position: relative; width: 100%; aspect-ratio: 1.65; }
+.whale img { position: absolute; inset: 0; margin: auto; width: 92%; height: auto; }
+#swimmer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.swimming .whale img { visibility: hidden; }
+.letter { position: relative; }
+.salutation { display: flex; align-items: center; gap: 1em; margin: 0 0 1.1rem; font-size: clamp(13px, 1.15vw, 17px); color: #abc2dc; letter-spacing: .13em; }
+.salutation::before { content: ""; width: 1.9em; height: 1px; background: #7895b7; }
+h1 { margin: 0 0 .58em; color: #eef6ff; font-size: clamp(34px, 3.5vw, 62px); font-weight: 400; line-height: 1.2; letter-spacing: .035em; }
+.words { font-size: clamp(16px, 1.3vw, 21px); line-height: 1.8; letter-spacing: .025em; }
+.words p { margin: 0 0 .62em; }
+.signature { margin: 1.35em 0 0; color: #afc7df; font-size: clamp(14px, 1.05vw, 17px); }
+.signature span { padding-left: .25em; color: #fae4aa; }
+@keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .swimming .salutation, .swimming h1, .swimming .words p, .swimming .signature {
+    animation: appear 1.25s var(--at, 3.6s) both ease-out;
+  }
+  .swimming h1 { --at: 4s; }
+  .swimming .words p:nth-child(1) { --at: 5.3s; }
+  .swimming .words p:nth-child(2) { --at: 7.8s; }
+  .swimming .words p:nth-child(3) { --at: 10.6s; }
+  .swimming .words p:nth-child(4) { --at: 14s; }
+  .swimming .signature { --at: 15.4s; }
+  /* Reserve the letter's space while its foreground art is decoding. */
+  .waiting .letter { visibility: hidden; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .night { background: radial-gradient(ellipse at 48% 18%, #172a4d, transparent 57%), linear-gradient(160deg,#0c162e,#080c1c 80%); }
+  .spread { max-width: 660px; grid-template-columns: 1fr; gap: 0; padding: clamp(18px, 6svh, 75px) 0 clamp(30px, 6svh, 75px); }
+  .whale { aspect-ratio: 2.05; }
+  .letter { margin: clamp(12px, 2svh, 25px) auto 0; width: min(84%, 410px); }
+  .salutation { margin-bottom: 10px; }
+  h1 { font-size: clamp(32px, 8.2vw, 48px); }
+  .words { font-size: clamp(16px, 4.4vw, 20px); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .spread { padding: 14px 4vw; gap: 3vw; grid-template-columns: 1.45fr 1fr; }
+  .salutation { font-size: 12px; margin-bottom: 6px; }
+  h1 { font-size: clamp(24px,4.3vh,31px); margin-bottom: 9px; }
+  .words { font-size: clamp(13px,3.4vh,16px); line-height: 1.5; }
+  .words p { margin-bottom: .42em; }
+  .signature { margin-top: .7em; font-size: 12px; }
+}
