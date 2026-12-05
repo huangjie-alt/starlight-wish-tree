@@ -26,8 +26,10 @@
   const ocean = typeof NightOcean==='undefined' ? null : new NightOcean(document.querySelector('#ocean'),sea.canvas);
   if (!sky.ctx || !sea.ctx || typeof WHALE_ROUTES === 'undefined' ||
       typeof WhaleGrains==='undefined' || typeof WhaleEntrance==='undefined' ||
-      typeof WhaleCurrents==='undefined' || !window.WishPostModel) return;
-  const entrance=new WhaleEntrance(window.WishPostModel);
+      typeof WhaleCurrents==='undefined') return;
+  const entrance=new WhaleEntrance();
+  const flowAt=2.35, schoolAt=3.25;
+  const waterAt=x=>ocean?.frame?ocean.waterline(x):sea.restWater;
   function fit(l) {
     const rect = l.canvas.getBoundingClientRect();
     l.w = rect.width; l.h = rect.height; l.dpr = Math.min(2,devicePixelRatio || 1);
@@ -117,7 +119,7 @@
       eye.w*sx,eye.h*sy,0,0,field.width,field.height);
     c.scale(field.width/2,field.height/2);
     const shade=c.createRadialGradient(1,1,0,1,1,.72);
-    shade.addColorStop(0,'rgba(4,15,32,.54)'); shade.addColorStop(1,'rgba(4,15,32,0)');
+    shade.addColorStop(0,'rgba(4,15,32,.23)'); shade.addColorStop(1,'rgba(4,15,32,0)');
     c.fillStyle=shade; c.fillRect(0,0,2,2);
     const edge=c.createRadialGradient(1,1,0,1,1,1);
     edge.addColorStop(0,'#000'); edge.addColorStop(.7,'#000'); edge.addColorStop(1,'transparent');
@@ -127,22 +129,21 @@
 
   // Two broken arcs of independent grains leave a little dark space between them.
   const eyeStars=[];
-  for(const [count,width,height,offset] of [[14,8,-3.2,0],[9,6.5,2.1,.5]]) {
+  for(const [count,width,height,offset] of [[9,6.8,-2.6,0],[5,4.8,1.6,.5]]) {
     for(let i=0;i<count;i++) {
       const u=i/(count-1), phase=(i+offset)*2.39996;
       const x=(u*2-1)*width;
       eyeStars.push({x,y:height*Math.sin(Math.PI*u)+.1*x+.25*Math.sin(phase),
-        r:.32+.43*Math.sin(Math.PI*u)**2,phase,color:height<0?'#c2e6ff':'#94c6e5'});
+        r:.24+.32*Math.sin(Math.PI*u)**2,phase,color:height<0?'#a5c5d9':'#82a6c1'});
     }
   }
-  eyeStars.push({x:-1.4,y:-.6,r:1.12,phase:1,color:'#edfcff'},
-    {x:.45,y:-1.1,r:.52,phase:3,color:'#b9eaff'},
-    {x:-2.9,y:.65,r:.34,phase:5,color:'#9dd3f6'});
+  eyeStars.push({x:-1.4,y:-.6,r:.73,phase:1,color:'#cbdfec'},
+    {x:.45,y:-1.1,r:.38,phase:3,color:'#abc6da'});
   function drawEyeStars(ctx,t,opacity) {
     ctx.save(); ctx.globalCompositeOperation='lighter';
     for (const p of eyeStars) {
       const pulse=Math.sin(t*1.45+p.phase);
-      ctx.globalAlpha=opacity*(.80+.16*pulse);
+      ctx.globalAlpha=opacity*(.52+.065*pulse);
       ctx.fillStyle=p.color; ctx.beginPath();
       ctx.arc(p.x+.13*pulse,p.y+.10*Math.cos(t+p.phase),p.r,0,TAU); ctx.fill();
     }
@@ -197,15 +198,13 @@
     const k=Math.max(0,Math.min(640,x|0));
     return displacement[k]+(thickness[k]-1)*y;
   }
-  function paintSkin(ctx,formation) {
-    if(!skin || formation<=0) return;
+  function paintSkin(ctx) {
+    if(!skin) return;
     // Apply the same spine deformation as the live dust to the fine, dense surface.
     for(let x=0;x<640;x+=5) {
-      const reveal=smooth((formation*1.38-x/640*.32)/.92);
-      if(!reveal) continue;
       const slope=(bend(x+5,95)-bend(x,95))/5;
       ctx.save();
-      ctx.globalAlpha=.86*reveal;
+      ctx.globalAlpha=.86;
       ctx.transform(1,slope,0,thickness[x],x,displacement[x]);
       const width=Math.min(5.20,640-x);
       ctx.drawImage(skin,x*2,0,width*2,548,0,0,width,274);
@@ -216,46 +215,45 @@
   // Follow the whale in its original artwork coordinates. The scene transform
   // mirrors the whole school, its course and its material-space currents together.
   function voyageAge(t) {
-    const age=Math.max(0,t-window.WishPostModel.IMPACT);
+    const age=Math.max(0,t-entrance.duration);
     return age-1.4*(1-Math.exp(-age/1.4));
   }
-  function followTrack(ctx,t,lag=0) {
-    const now=voyageAge(t), age=voyageAge(t-lag), a=age*.193;
-    const x=44*Math.cos(a+.22)-6*Math.sin(a*2)+18*(now-age);
+  function followTrack(ctx,t) {
+    const a=voyageAge(t)*.193;
+    const x=44*Math.cos(a+.22)-6*Math.sin(a*2);
     const y=-25*Math.sin(a+.15)-10*Math.sin(a*1.72);
     const zoom=.985+.032*Math.cos(a*.73+.5);
     const pitch=.065*Math.cos(a+.15)+.025*Math.cos(a*1.72);
     ctx.translate(x,y); ctx.rotate(pitch); ctx.scale(zoom,zoom); ctx.translate(-320,-101);
   }
-  // A trailing shoal samples an earlier point on the leader's course.
-  // Its spacing and heading respond to the turn instead of orbiting the whale.
-  const schools=[
-    {count:5,lag:.55,x:355,y:226,size:1.03,front:true},
-    {count:4,lag:1.22,x:425,y:76,size:.78,front:false},
-    {count:5,lag:1.76,x:459,y:172,size:.90,front:true}
-  ];
-  const fish=schools.flatMap(school=>Array.from({length:school.count},(_,i)=>({
-    school,slot:i,row:(i%2?1:-1)*(4+i*1.6),
-    size:school.size*(.86+random()*.32),seed:random()*TAU
+  // A two-turn helix runs from flukes to head. The return seam lies deep
+  // on the far side, where no fish is drawn into the scene or its reflection.
+  const fish=[5,4,5].flatMap((n,group)=>Array.from({length:n},(_,i)=>({
+    phase:group/3-i*.020, row:(i%2?1:-1)*(2+i), size:.85+random()*.35,seed:random()*TAU
   })));
-  function paintFish(ctx,t,front,opacity) {
+  function orbit(f,t) {
+    const u=fract((t-schoolAt)*.052+f.phase);
+    const angle=2*TAU*u, depth=-Math.cos(angle), turn=Math.sin(angle);
+    const arc=Math.sin(Math.PI*u), slope=Math.PI*Math.cos(Math.PI*u);
+    const radius=45+55*arc+f.row, center=96+36*arc+19*u;
+    const x=552-493*u, y=center+radius*turn;
+    const dy=36*slope+19+55*slope*turn+radius*2*TAU*Math.cos(angle);
+    return {x,y:y+bend(x,y),depth,heading:Math.atan2(-dy,493)};
+  }
+  function paintFish(ctx,t,opacity) {
     if(opacity<=0) return;
     for(const f of fish) {
-      const s=f.school;
-      if(s.front!==front) continue;
-      const lag=s.lag+.105*f.slot, beat=(t-lag)*.82, wiggle=Math.sin(t*7.4+f.seed);
-      const x=s.x+f.slot*18+8*Math.cos(beat+f.seed);
-      const y=s.y+f.row+7*Math.sin(beat)+2*Math.sin(t*1.7+f.seed);
-      ctx.save(); followTrack(ctx,t,lag); ctx.translate(x,y);
-      ctx.rotate(-.16*Math.cos(beat)-.055*Math.cos(t*1.7+f.seed));
-      ctx.scale(-f.size,f.size);
-      ctx.globalAlpha=opacity*(front?.87:.62);
-      ctx.fillStyle=front?'#93ccf1':'#6a98c4';
+      const p=orbit(f,t);
+      if(p.depth<=0) continue;
+      const wiggle=Math.sin(t*7.4+f.seed), size=f.size*(.84+.18*p.depth);
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.heading); ctx.scale(-size,size);
+      ctx.globalAlpha=opacity*smooth(p.depth/.35)*(.70+.23*p.depth);
+      ctx.fillStyle='#9bd2ee';
       ctx.beginPath(); ctx.moveTo(7,0);
       ctx.quadraticCurveTo(2,-4.1,-5,-.7); ctx.lineTo(-10,-3.4+wiggle*1.4);
       ctx.lineTo(-8,wiggle*.85); ctx.lineTo(-10,3.5+wiggle*.9); ctx.lineTo(-5,.7);
       ctx.quadraticCurveTo(1,3.5,7,0); ctx.fill();
-      ctx.fillStyle=front?'#d9e9ff':'#8caddd';
+      ctx.fillStyle='#d9e9ff';
       ctx.beginPath(); ctx.moveTo(-2,-1.2); ctx.lineTo(-3.4,-4.2); ctx.lineTo(1.4,-2); ctx.fill();
       ctx.fillRect(-2,-.65,5,.62);
       ctx.fillStyle='#223549'; ctx.fillRect(3.8,-.95,1.05,.98);
@@ -265,15 +263,13 @@
   function paintWhale(t) {
     const {ctx,w,h}=sea;
     ctx.clearRect(0,0,w,h);
-    const scale=Math.min(w/747,h/458);
+    const scale=Math.min(w/747,sea.stageHeight/458);
     if(!scale) return;
-    ctx.save(); ctx.translate(w/2,h/2); ctx.scale(-scale,scale);
-    const schoolOpacity=smooth((t-window.WishPostModel.IMPACT)/2);
-    paintFish(ctx,t,false,schoolOpacity);
-    ctx.save(); followTrack(ctx,t);
+    ctx.save();
+    entrance.position(ctx,t,w,sea.stageHeight,sea.restWater,scale);
+    followTrack(ctx,t);
+    const bodyTransform=ctx.getTransform();
     pose(t);
-    entrance.prepare(t);
-    entrance.floorAt(ctx,t);
     // An open current enters on the left, threads the body and leaves the tail.
     const wakeOpacity=.39*smooth((t-2.7)/2.6);
     ctx.fillStyle='#80cee6'; ctx.globalAlpha=wakeOpacity;
@@ -285,13 +281,12 @@
       const spot=.65+s;
       ctx.fillRect(x,y,spot,spot*.8);
     }
-    const formation=smooth((t-.6)/2.6);
-    paintSkin(ctx,smooth((t-1.65)/1.68));
-    fineGrains.render(ctx,t,displacement,thickness,entrance);
+    paintSkin(ctx);
+    fineGrains.render(ctx,t,displacement,thickness);
     for(const route of paths) route.shift=route.phase+t*route.speed/route.length;
     for(let color=0;color<lanes.length;color++){
       ctx.fillStyle=palette[color];
-      ctx.globalAlpha=(skin ? .40+color*.045 : .74)*(.65+.35*formation);
+      ctx.globalAlpha=skin ? .40+color*.045 : .74;
       for(const m of lanes[color]){
         const r=m.route, u=fract(m.st+r.shift);
         const v=u*r.last, k=Math.floor(v)*2, f=v%1;
@@ -299,12 +294,6 @@
         let y=r.points[k+1]+(r.points[k+3]-r.points[k+1])*f;
         x+=m.off*(r.kind===2?3.2:1.7);
         y+=m.off*2.1+Math.sin(m.phase+t*.7)*.53+bend(x,y);
-        if(t<entrance.end) {
-          const j=(m.w*256|0)*6, a=entrance.m;
-          if(a[j]===-9) continue;
-          const xx=a[j]*x+a[j+1]*y+a[j+4];
-          y=a[j+2]*x+a[j+3]*y+a[j+5]; x=xx;
-        }
         const glint=Math.cos(u*17.5-t*1.9+r.phase*6);
         const size=(.39+color*.080+m.w*.30)*(glint>.85?1.38:1);
         ctx.fillRect(x,y,size,size*.81);
@@ -313,49 +302,48 @@
           ctx.fillRect(x-dx*.55,y-dy*.55,size*.64,size*.55);
         }
       }
-      ctx.globalAlpha=(.25+.057*color)*smooth((t-1.7)/1.6);
-      if(ctx.globalAlpha>.003) for(const m of dust[color]) {
+      ctx.globalAlpha=.25+.057*color;
+      for(const m of dust[color]) {
         const drift=Math.sin(t*(.85+.28*m.s)+m.p)*(1.3+(1-m.a)*2.7);
         const x=m.x+drift;
-        const y=m.y+drift*.28*Math.sin(m.x*.011)+bend(x,m.y)+(1-formation)*34*Math.sin(m.p+t);
+        const y=m.y+drift*.28*Math.sin(m.x*.011)+bend(x,m.y);
         const size=.35+m.a*.70+m.s*.32;
         ctx.fillRect(x,y,size,size);
       }
     }
-    currents.render(ctx,t,displacement,thickness,entrance,ice);
+    currents.render(ctx,t,displacement,thickness,flowAt,ice);
     ctx.globalCompositeOperation='lighter';
     for(let i=1;i<paths.length;i+=3) {
       const r=paths[i],u=fract(r.shift*1.18+i*.43),v=u*r.last,k=Math.floor(v)*2,f=v%1;
       const x=r.points[k]+(r.points[k+2]-r.points[k])*f;
       const y=r.points[k+1]+(r.points[k+3]-r.points[k+1])*f+bend(x,r.points[k+1]);
       const d=6+(i%5)*1.55;
-      ctx.globalAlpha=.52*formation;
+      ctx.globalAlpha=.52;
       ctx.drawImage(ice,x-d/2,y-d/2,d,d);
     }
-    renderJewels(ctx,t,smooth((t-2.6)/.9));
+    renderJewels(ctx,t);
     ctx.save(); ctx.translate(eye.x,eye.y+bend(eye.x,eye.y));
-    const eyeLight=smooth((t-1.85)/1.5);
     if(eyeField) {
-      ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=.84*eyeLight;
+      ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=.56;
       ctx.drawImage(eyeField,-eye.w/2,-eye.h/2,eye.w,eye.h);
     }
-    drawEyeStars(ctx,t,eyeLight);
-    ctx.restore();
-    entrance.lightAt(ctx,t,ice);
+    drawEyeStars(ctx,t,1);
     ctx.restore();
     ctx.globalCompositeOperation='source-over';
-    paintFish(ctx,t,true,schoolOpacity);
+    paintFish(ctx,t,smooth((t-schoolAt)/1.8));
     ctx.restore();
+    entrance.submerge(ctx,w,h,waterAt);
+    entrance.ripples(ctx,t,w,scale,waterAt);
+    entrance.spray(ctx,t,bodyTransform,sea.dpr,scale,bend,waterAt);
   }
 
-  function renderJewels(ctx,t,formation) {
-    if(formation<=0) return;
+  function renderJewels(ctx,t) {
     ctx.fillStyle='#e1edff';
     for(const g of jewels) {
       const pulse=.5+.5*Math.cos(t*1.8+g.phase);
       const x=g.x+.35*Math.sin(t+g.phase),y=g.y+bend(x,g.y);
       const r=g.size*(.58+.67*pulse);
-      ctx.globalAlpha=formation*(.28+.49*pulse);
+      ctx.globalAlpha=.28+.49*pulse;
       if(g.type===0) {
         ctx.fillRect(x-r*2.3,y-.32,r*4.6,.64);
         ctx.fillRect(x-.34,y-r*2.8,.68,r*5.6);
@@ -375,9 +363,8 @@
   }
   cue(document.querySelector('.code-title .ink'),0,.6);
   const code=[...document.querySelectorAll('li code')];
-  const {VORTEX,METEOR,IMPACT}=window.WishPostModel;
-  const messageAt=IMPACT+.65;
-  const starts=[.15,VORTEX,METEOR,IMPACT,messageAt];
+  const messageAt=entrance.duration+.45;
+  const starts=[.15,1.05,flowAt,schoolAt,messageAt];
   code.forEach((e,i)=>cue(e,starts[i],.63));
   cue(document.querySelector('.salutation .ink'),messageAt);
   cue(document.querySelector('h1 .ink'),messageAt+.65,1.4);
@@ -391,7 +378,12 @@
     }
   }
   let elapsed=0,previous=null,request=0,ready=false,resizeRequest=0;
-  function paint(t) { paintSky(t); paintWhale(t); ocean?.render(t,motion.matches); highlightCode(t); }
+  function paint(t) {
+    paintSky(t);
+    if(ocean) ocean.render(t,motion.matches,paintWhale);
+    else paintWhale(t);
+    highlightCode(t);
+  }
   function frame(now) {
     request=0;
     if(previous!==null && now-previous<1000/32) { request=requestAnimationFrame(frame); return; }
@@ -408,6 +400,11 @@
     request=requestAnimationFrame(frame);
   }
   function resize() {
+    const bodyBox=sea.canvas.parentElement.getBoundingClientRect();
+    const waterBox=document.querySelector('#ocean').getBoundingClientRect();
+    sea.stageHeight=bodyBox.height;
+    sea.restWater=waterBox.top-bodyBox.top+waterBox.height*.17;
+    sea.canvas.style.height=Math.max(bodyBox.height,sea.restWater+waterBox.height*.28)+'px';
     [sky,sea].forEach(fit);
     ocean?.resize();
     if(ready) paint(motion.matches?22:elapsed);

@@ -16,12 +16,14 @@ class NightOcean {
     const density=Math.min(devicePixelRatio||1,1.65,1180/Math.max(1,rect.width));
     const w=Math.max(2,Math.round(rect.width*density)),h=Math.max(2,Math.round(rect.height*density));
     const mirrorLine=rect.top+.17*rect.height;
+    this.left=rect.left-whale.left; this.top=rect.top-whale.top;
     const squash=Math.min(.58,.88*rect.height/Math.max(1,mirrorLine-whale.top));
     this.placement={
       x:(whale.left-rect.left)*density, w:whale.width*density,
       y:(mirrorLine-rect.top+(mirrorLine-whale.top)*squash)*density, h:whale.height*squash*density
     };
     this.last=-Infinity;
+    this.density=density;
     if(this.frame && w===this.canvas.width && h===this.canvas.height) return;
     this.canvas.width=w; this.canvas.height=h; this.density=density;
     this.mirror.width=Math.ceil(w*.72); this.mirror.height=Math.ceil(h*.8);
@@ -46,6 +48,14 @@ class NightOcean {
       return {q,z:1.45*inv,span:span*inv,data};
     });
     for(let x=0;x<w;x++) this.columns[x]=rand();
+  }
+  waterline(x) {
+    const col=Math.max(0,Math.min(this.ridge.length-1,(x-this.left)*this.density/5));
+    const i=Math.floor(col), next=Math.min(i+1,this.ridge.length-1);
+    const h=this.frame.height;
+    const y0=this.ridge[i]<h?this.ridge[i]:h*.19;
+    const y1=this.ridge[next]<h?this.ridge[next]:h*.19;
+    return this.top+(y0+(y1-y0)*(col-i))/this.density;
   }
   surface(t) {
     const {width:w,height:h}=this.frame;
@@ -123,11 +133,12 @@ class NightOcean {
       }
     }
   }
-  render(t, force=false) {
-    if(!this.frame || (!force && t>=this.last && t-this.last<1/20)) return;
+  render(t, force=false, drawSwimmer) {
+    if(!this.frame || (!force && t>=this.last && t-this.last<1/20)) { drawSwimmer?.(t); return; }
     this.last=t;
     this.pixels.fill(0);
     this.surface(t);
+    drawSwimmer?.(t);
     this.reflection(t);
     this.ctx.putImageData(this.frame,0,0);
     this.canvas.classList.add('painted');

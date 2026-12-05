@@ -105,19 +105,14 @@ const WhaleCurrents = (() => {
       });
       this.count=deposited;
     }
-    render(ctx,t,offset,thickness,entry,glow) {
-      if(!this.count || t<entry.model.VORTEX) return;
-      const age=Math.max(0,t-entry.model.IMPACT);
-      for(const [i,r] of this.tracks.entries()) {
+    render(ctx,t,offset,thickness,launchTime,glow) {
+      if(!this.count) return;
+      const age=Math.max(0,t-launchTime);
+      for(const r of this.tracks) {
         ctx.save();
-        if(t<entry.end) {
-          const a=entry.m,k=((i*53+7)&255)*6;
-          if(a[k]===-9){ctx.restore();continue;}
-          ctx.transform(a[k],a[k+2],a[k+1],a[k+3],a[k+4],a[k+5]);
-        }
         ctx.globalCompositeOperation='screen';
         const opacity=.90*Math.min(1,Math.max(0,(t-.55)/2));
-        // Stagger the launches at the nose once the meteor lights the eye.
+        // Stagger the nose-to-tail pulses as the whale breaks the surface.
         const sinceLaunch=age-r.delay;
         const travel=(sinceLaunch*r.speed-r.phase*r.length)%r.length;
         const p=r.points;
