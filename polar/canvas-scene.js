@@ -1,0 +1,264 @@
+/* Canvas rendering of 凌霄's 粉色圣诞树代码, using the same point set as WebGL.
+   https://www.douyin.com/article/7712465091505306746 */
+(() => {
+  'use strict';
+
+  const { HEIGHT, RADIUS, METEOR, IMPACT, build } = window.WishPostModel;
+  const cameraDistance = HEIGHT * 2.6;
+  const pitchCos = Math.cos(-0.12);
+  const pitchSin = Math.sin(-0.12);
+  const clamp = value => Math.max(0, Math.min(1, value));
+  const spin = t => t < 2 ? t * t / 4 : t - 1;
+
+  class CanvasParticleScene {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d', { alpha: true });
+      this.available = Boolean(this.ctx);
+      this.started = false;
+      this.reducedMotion = false;
+      this.time = 0;
+      this.lastPaint = -Infinity;
+      if (!this.available) return;
+
+      const { points, star, sky } = build();
+      this.points = points;
+      for (const p of points) {
+        p.x = p.radius * Math.cos(p.angle);
+        p.z = p.radius * Math.sin(p.angle);
+        const phase = p.y * .057 + p.angle * .65;
+        p.waveSin = Math.sin(phase);
+        p.waveCos = Math.cos(phase);
+      }
+      this.star = star;
+      this.sky = sky;
+      this.glow = document.createElement('canvas');
+      this.glowCtx = this.glow.getContext('2d', {alpha: true});
+      this.resize(canvas.clientWidth || 1, canvas.clientHeight || 1,
+        window.devicePixelRatio || 1);
+    }
+
+    resize(width, height, dpr = 1) {
+      this.width = Math.max(1, width);
+      this.height = Math.max(1, height);
+      const density = Math.min(dpr, 1.65, 1600 / this.width, 1000 / this.height);
+      this.canvas.width = Math.max(1, Math.round(this.width * density));
+      this.canvas.height = Math.max(1, Math.round(this.height * density));
+      this.w = this.canvas.width;
+      this.h = this.canvas.height;
+      this.scale = this.h * 0.60 / HEIGHT;
+      this.pixelScale = this.h / 760;
+      this.image = this.ctx.createImageData(this.w, this.h);
+      this.pixels = new Uint32Array(this.image.data.buffer);
+      this.depthBuffer = new Float32Array(this.pixels.length);
+      this.glow.width = Math.max(1, Math.round(this.w / 6));
+      this.glow.height = Math.max(1, Math.round(this.h / 6));
+      this.lastPaint = -Infinity;
+    }
+
+    start(now = performance.now()) {
+      this.started = true;
+      this.startedAt = now;
+      this.time = 0;
+      this.lastPaint = -Infinity;
+    }
+
+    setReducedMotion(value) {
+      this.reducedMotion = Boolean(value);
+      this.lastPaint = -Infinity;
+    }
+
+    getMetrics() {
+      return {
+        time: this.time, progress: clamp(this.time / IMPACT),
+        rotation: this.started ? spin(this.time) : 0,
+        centerX: this.width / 2, centerY: this.height / 2,
+        scale: this.height * .6 / HEIGHT, started: this.started
+      };
+    }
+
+    // Reuse the projection result in the hot loop.
+    project(x, y, z) {
+      const viewZ = y * pitchSin + z * pitchCos;
+      const distance = cameraDistance + viewZ;
+      if (distance < 40) return false;
+      this.perspective = cameraDistance / distance;
+      this.depth = -viewZ;
+      this.px = this.w / 2 + x * this.scale * this.perspective;
+      this.py = this.h / 2 -
+        (y * pitchCos - z * pitchSin - HEIGHT * .42) * this.scale * this.perspective;
+      return true;
+    }
+
+    putSquare(x, y, side, depth, color) {
+      const left = Math.floor(x - side / 2);
+      const top = Math.floor(y - side / 2);
+      const right = Math.min(this.w, left + side);
+      const bottom = Math.min(this.h, top + side);
+      for (let yy = Math.max(0, top); yy < bottom; yy++) {
+        const row = yy * this.w;
+        for (let xx = Math.max(0, left); xx < right; xx++) {
+          const index = row + xx;
+          if (depth < this.depthBuffer[index]) continue;
+          this.depthBuffer[index] = depth;
+          this.pixels[index] = color;
+        }
+      }
+    }
+
+    drawSky(t) {
+      const fade = this.started ? clamp(t / .9) : .7;
+      for (const point of this.sky) {
+        const light = fade * point.alpha;
+        this.putSquare(point.x * this.w, point.y * this.h,
+          Math.max(1, Math.round(point.size * this.pixelScale)), -1e5,
+          rgba(219, 236, 255, light));
+      }
+    }
+
+    drawVortex(t) {
+      const angle = spin(t);
+      const cosine = Math.cos(angle);
+      const sine = Math.sin(angle);
+      const innerYaw = angle - Math.max(0, t - IMPACT) * .10;
+      const innerCos = Math.cos(innerYaw), innerSin = Math.sin(innerYaw);
+      const waveCos = Math.cos(t * 1.8), waveSin = Math.sin(t * 1.8);
+      const wave = t >= IMPACT && t < IMPACT + 1.5;
+      const waveFront = (t - IMPACT) * 620;
+      for (const p of this.points) {
+        const elapsed = t - p.appear;
+        if (elapsed < 0) continue;
+        let x = p.x;
+        let y = p.y;
+        let z = p.z;
+        const left = 1 - elapsed / p.duration;
+        if (left > 0) {
+          const remaining = left ** 2.4;
+          const radius = p.radius + (20 - p.radius) * remaining;
+          const bearing = p.angle - 2 * remaining;
+          x = radius * Math.cos(bearing);
+          y -= (p.y + 4) * remaining;
+          z = radius * Math.sin(bearing);
+        }
+        const c = p.inner ? innerCos : cosine, s = p.inner ? innerSin : sine;
+        if (!this.project(x * c + z * s, y, -x * s + z * c)) continue;
+        const near = clamp(.5 + this.depth / (2.7 * RADIUS));
+        let light = .42 + .85 * near;
+        if (wave) {
+          const delta = (waveFront - (HEIGHT - p.y)) / 68;
+          light *= 1 + 1.3 * Math.exp(-.5 * delta * delta);
+        }
+        const fresh = 153 * clamp(1 - (elapsed - p.duration) / .35);
+        let alpha = p.y < 0 ? .75 : 1;
+        if (p.inner) {
+          const crest = .5 + .5 * (p.waveCos * waveCos + p.waveSin * waveSin);
+          alpha = .4 + .48 * crest * crest;
+        }
+        const color = rgba((p.color[0] + fresh) * light, (p.color[1] + fresh) * light,
+          (p.color[2] + fresh) * light, alpha);
+        const side = p.size * (.6 + .8 * near) * this.perspective * this.pixelScale;
+        this.putSquare(this.px, this.py, Math.max(1, Math.round(side)), this.depth, color);
+      }
+    }
+
+    drawImpact(t) {
+      const age = (t - IMPACT) / 1.25;
+      if (age < 0 || age >= 1) return;
+      const radius = 60 + age * RADIUS * 6.2;
+      const light = (1 - age) ** 1.8;
+      const color = rgba(165, 217, 255, light);
+      for (let i = 0; i < 200; i++) {
+        const a = i * Math.PI / 100;
+        if (this.project(radius * Math.cos(a), -2, radius * Math.sin(a))) {
+          this.putSquare(this.px, this.py, Math.max(1, Math.round(
+            (2.6 - 1.4 * age) * this.perspective * this.pixelScale)), Infinity, color);
+        }
+      }
+    }
+
+    drawTip(t) {
+      this.haloRadius = 0;
+      if (t < METEOR) return;
+      this.project(0, HEIGHT + 24, 0);
+      const tipX = this.px;
+      const tipY = this.py;
+      if (t < IMPACT) {
+        const progress = (t - METEOR) / (IMPACT - METEOR);
+        const travel = progress ** 1.35;
+        for (let i = 47; i >= 0; i--) {
+          const away = 1 - Math.max(0, travel - i * .011);
+          const brightness = 1 - i / 48;
+          const x = tipX - away * this.w * .58;
+          const y = tipY - away * this.h * .1;
+          this.putSquare(x, y, Math.max(1, Math.round((i === 0 ? 6 :
+            4.2 * brightness * (.6 + .4 * progress)) * this.pixelScale)), Infinity,
+            rgba(180, 221, 255, brightness));
+        }
+        this.haloX = tipX - (1 - travel) * this.w * .58;
+        this.haloY = tipY - (1 - travel) * this.h * .1;
+        this.haloRadius = (30 + 45 * progress) * this.pixelScale;
+      } else {
+        const grow = 1 - (1 - clamp((t - IMPACT) / .45)) ** 3;
+        const radius = 40 * this.pixelScale * (.65 + .35 * grow) * (1 + .05 * Math.sin(t * 1.8));
+        const side = Math.max(1, Math.round(2 * this.pixelScale));
+        for (const p of this.star) this.putSquare(tipX + p.x * radius, tipY - p.y * radius,
+          side, Infinity, 0xffffffff);
+        this.haloX = tipX;
+        this.haloY = tipY;
+        this.haloRadius = radius * 2.2;
+      }
+    }
+
+    composite(t) {
+      const ctx = this.ctx;
+      ctx.putImageData(this.image, 0, 0);
+      this.glowCtx.globalCompositeOperation = 'copy';
+      this.glowCtx.drawImage(this.canvas, 0, 0, this.glow.width, this.glow.height);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = .50;
+      ctx.drawImage(this.glow, 0, 0, this.w, this.h);
+      ctx.globalAlpha = 1;
+      if (this.haloRadius > 0) {
+        const x = this.haloX, y = this.haloY, r = this.haloRadius;
+        const halo = ctx.createRadialGradient(x, y, 0, x, y, r);
+        halo.addColorStop(0, 'rgba(171,225,255,.55)');
+        halo.addColorStop(.32, 'rgba(116,186,255,.15)');
+        halo.addColorStop(1, 'rgba(116,186,255,0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(x-r, y-r, 2*r, 2*r);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      if (t >= IMPACT && t < IMPACT + .32) {
+        ctx.globalAlpha = 42 / 255 * (1 - (t - IMPACT) / .32) ** 2.6;
+        ctx.fillStyle = '#d8efff';
+        ctx.fillRect(0, 0, this.w, this.h);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    render(now = performance.now()) {
+      if (!this.available || now - this.lastPaint < 30) return;
+      if ((!this.started || this.reducedMotion) && Number.isFinite(this.lastPaint)) return;
+      this.time = this.started ? (this.reducedMotion ? 16 : Math.max(0, (now - this.startedAt) / 1000)) : 0;
+      this.lastPaint = now;
+      this.pixels.fill(0);
+      this.depthBuffer.fill(-Infinity);
+      this.drawSky(this.time);
+      if (this.started) {
+        this.drawVortex(this.time);
+        this.drawImpact(this.time);
+        this.drawTip(this.time);
+      }
+      this.composite(this.time);
+    }
+
+    destroy() { this.available = false; }
+  }
+
+  // Desktop and mobile browsers store ImageData RGBA bytes in little-endian words.
+  function rgba(r, g, b, alpha = 1) {
+    return ((255 * alpha) << 24) | (Math.min(255, b) << 16) | (Math.min(255, g) << 8) | Math.min(255, r);
+  }
+
+  window.CanvasParticleScene = CanvasParticleScene;
+})();

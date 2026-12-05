@@ -1,0 +1,157 @@
+/* The skyline fades into the same dark ground as the transparent particle scene. */
+:root {
+  --night: #020810;
+  --ice: #effaff;
+  --silver: #aec5db;
+}
+
+.screen { background: #01050b; }
+.stage { background: var(--night); }
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 25%;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(2,8,16,.16), transparent 52%, rgba(2,8,16,.12)),
+    url("./aurora.webp") center 42% / cover no-repeat;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 30%, rgba(0,0,0,.86) 50%, rgba(0,0,0,.38) 76%, transparent 100%);
+}
+#scene { z-index: 1; background: transparent; }
+
+/* Fine silver cords, two engraved baubles and a faceted glass drop. */
+.polar-ornaments {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 4.5%;
+  width: 12%;
+  height: 16%;
+  pointer-events: none;
+}
+.polar-ornaments i {
+  --diameter: clamp(13px, 1.75vw, 31px);
+  position: absolute;
+  left: 9%;
+  top: 39%;
+  width: var(--diameter);
+  aspect-ratio: 1;
+}
+.polar-ornaments i::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 96%;
+  height: 30vh;
+  width: 1px;
+  background: linear-gradient(90deg, rgba(212,241,254,.68), rgba(150,209,243,.33));
+  box-shadow: 1px 0 rgba(8,29,45,.35);
+}
+.polar-ornaments i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(219,245,255,.76);
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 30% 23%, #fff 0 3%, rgba(233,254,255,.62) 5%, transparent 19%),
+    linear-gradient(153deg, transparent 44%, rgba(223,248,255,.91) 45% 47%, transparent 48% 52%, rgba(180,228,249,.86) 53% 55%, transparent 56%),
+    radial-gradient(circle at 34% 25%, #6eabc7, #205371 48%, #103549 72%, #6699ae);
+  box-shadow: 0 -1px 0 1px rgba(234,249,255,.25), inset -2px -1px 4px rgba(5,23,40,.6), 0 3px 10px rgba(0,7,17,.6);
+}
+.polar-ornaments i:nth-child(2) {
+  --diameter: clamp(14px, 1.9vw, 35px);
+  left: 51%;
+  top: 66%;
+}
+.polar-ornaments i:nth-child(2)::after {
+  background:
+    radial-gradient(ellipse at 26% 25%, white 0 4%, rgba(255,255,255,.38) 7%, transparent 17%),
+    repeating-linear-gradient(82deg, transparent 3%, rgba(232,251,255,.46) 6%, transparent 9% 21%),
+    radial-gradient(circle at 36% 28%, #e3f7ff, #95c3d7 40%, #577e9a 66%, #abcbd8);
+}
+.polar-ornaments i:nth-child(3) { left: 95%; top: 24%; width: calc(var(--diameter) * .62); }
+.polar-ornaments i:nth-child(3)::after {
+  height: 150%;
+  border-radius: 18% 70% 18% 70%;
+  border: 0;
+  background: conic-gradient(from 0deg at 50% 40%, #edfaff, #5083a3 24%, #d6f7ff 50%, #8cb5d1 74%, #f1fdff);
+  clip-path: polygon(50% 0, 100% 36%, 50% 100%, 0 36%);
+}
+
+.code-panel {
+  color: #b9ced8;
+  background: rgba(3,13,23,.73);
+  border-color: rgba(187,217,234,.24);
+  box-shadow: 0 8px 30px rgba(0,5,13,.4);
+}
+.code-panel__title { color: #d6e6ed; background: rgba(65,91,109,.2); border-color: rgba(178,214,235,.15); }
+.code-panel__title::before { background: #cbebf5; box-shadow: 12px 0 #82b4c8, 24px 0 #677e95; }
+.code-panel__lines li { color: #a7bccb; }
+.code-panel__lines li::marker { color: #8094a2; }
+.code-comment { color: #8cabab; }
+.code-keyword { color: #a9d0cc; }
+.code-string { color: #bbd8ee; }
+.code-panel__lines li.is-active, .code-panel__lines li.is-active span {
+  color: #effaff;
+  text-shadow: 0 0 9px rgba(155,215,255,.56);
+}
+.code-panel__lines li.is-active { background: linear-gradient(90deg, rgba(121,201,246,.23), transparent 90%); }
+.code-panel__lines li.is-active::marker { color: #c5eaff; }
+.code-panel__lines li.is-active::before { background: #bde9ff; box-shadow: 0 0 8px #8cd2ff; }
+.message-panel__to, .wish-caption { color: var(--ice); text-shadow: 0 1px 4px #011123, 0 0 9px rgba(145,204,244,.36); }
+.message-panel__sign { color: #bfd4e3; text-shadow: 0 1px 3px #061320; }
+
+.welcome {
+  background: linear-gradient(120deg, rgba(2,8,16,.18), rgba(2,8,16,.34) 52%, rgba(2,8,16,.18));
+}
+.welcome__glow {
+  background: radial-gradient(circle, rgba(117,200,250,.13), rgba(117,206,241,.035) 48%, transparent 74%);
+}
+.welcome__content, .share-panel__card {
+  color: var(--ice);
+  border-color: rgba(178,223,239,.32);
+  background: linear-gradient(150deg, rgba(19,45,62,.92), rgba(5,19,35,.93) 64%, rgba(6,24,41,.96));
+  box-shadow: inset 0 1px rgba(225,250,255,.08), 0 24px 80px rgba(0,5,13,.54);
+}
+.eyebrow { color: #b3e1ed; }
+.intro, .share-panel p:not(.eyebrow) { color: #c5d6df; }
+.wish-form label, .share-panel label { color: #e4f1f5; }
+.wish-form textarea, .share-panel input {
+  color: #eeF9ff;
+  border-color: rgba(162,205,223,.32);
+  background: rgba(1,11,23,.78);
+  caret-color: #c0f2ff;
+}
+.wish-form textarea::placeholder { color: #98aebc; }
+.wish-form textarea:focus, .share-panel input:focus {
+  border-color: #a6e1f8;
+  box-shadow: 0 0 0 3px rgba(123,199,236,.17);
+}
+.wish-form__footer span { color: var(--silver); }
+.primary-button {
+  color: #0d2937;
+  background: linear-gradient(110deg, #effbff, #c4e8f7 50%, #a2d3e8);
+  box-shadow: 0 5px 20px rgba(91,178,214,.18);
+}
+.secondary-button, .finish-button {
+  color: #edfaff;
+  background: rgba(11,35,51,.82);
+  border-color: rgba(185,227,250,.37);
+  box-shadow: 0 8px 26px rgba(0,6,15,.4);
+}
+.secondary-button:hover, .finish-button:hover { background: rgba(28,63,84,.9); }
+.share-panel { background: rgba(1,8,17,.76); }
+.share-panel .share-status { color: #c8eaf7; }
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .welcome {
+    background: linear-gradient(to bottom, rgba(2,8,16,.12), rgba(2,8,16,.8) 50%, var(--night)),
+      url("./aurora.webp") center top / auto 65% no-repeat, var(--night);
+  }
+  .landscape-hint {
+    border-color: rgba(164,211,233,.34);
+    background: rgba(37,74,95,.44);
+    color: #def3ff;
+  }
+  .polar-ornaments { height: 12%; }
+}

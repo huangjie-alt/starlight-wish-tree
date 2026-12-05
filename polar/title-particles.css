@@ -1,0 +1,21 @@
+.message-panel__title {
+  position: relative;
+  color: #ecf7ff;
+  text-shadow: 0 0 12px rgba(150, 207, 255, .4);
+}
+.message-panel__title > .title-particles {
+  position: absolute;
+  pointer-events: none;
+  left: -8px;
+  top: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  visibility: hidden;
+  filter: drop-shadow(0 0 2px rgba(132, 196, 255, .52));
+}
+.message-panel__title.has-particle-ink > span { opacity: 0; }
+.message-panel__title.has-particle-ink > .title-particles { visibility: visible; }
+@media (forced-colors: active) {
+  .message-panel__title.has-particle-ink > span { opacity: 1; }
+  .message-panel__title.has-particle-ink > .title-particles { visibility: hidden; }
+}
