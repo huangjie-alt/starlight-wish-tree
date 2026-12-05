@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE, build } = window.WishPostModel;
+  const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE, CURRENT_VARIANTS, leakScale, build } = window.WishPostModel;
   const cameraDistance = HEIGHT * 2.6;
   const pitchCos = Math.cos(-0.12);
   const pitchSin = Math.sin(-0.12);
@@ -21,22 +21,62 @@
     turnSin[step] = Math.sin(-2 * remaining);
   }
 
-  // This renderer owns its model instance. Reuse its packed buffer for the
-  // steady-state Cartesian coordinates and byte-sized shimmer phase.
-  function prepareCurrents(data) {
-    for (let i = 0; i < data.length; i += CURRENT_STRIDE) {
-      const radius = data[i];
-      const angle = data[i + 1];
-      const phase = (data[i + 2] * .057 + angle * .65) / tau;
-      data[i] = radius * Math.cos(angle);
-      data[i + 1] = radius * Math.sin(angle);
-      data[i + 3] = 20 / Math.max(radius, 1e-8) - 1;
-      data[i + 4] = (Math.round(data[i + 4] * 255) << 16) |
-        (Math.round(data[i + 5] * 255) << 8) | Math.round(data[i + 6] * 255);
-      data[i + 5] = Math.floor((phase - Math.floor(phase)) * 256) & 255;
-      data[i + 8] = 1 / data[i + 8];
+  // Projecting four million overlapping dots in JS stalls mobile browsers.
+  // Bin their 3D resting positions once, before rotation. Keep the thin wisps
+  // individually addressable so they can move independently of the canopy.
+  function prepareCurrents(seeds, leakSeedStart) {
+    const cell = 2.5;
+    const half = Math.ceil(RADIUS * 1.25 / cell);
+    const width = half * 2 + 1;
+    const cells = new Uint32Array(width * width * (Math.ceil(HEIGHT / cell) + 1));
+    let data = new Float32Array(120000 * CURRENT_STRIDE);
+    let used = 0, wispOffset = 0;
+    const variants = CURRENT_VARIANTS.map(v => ({
+      ...v, c: Math.cos(v.angle) * v.radial, s: Math.sin(v.angle) * v.radial
+    }));
+    for (let i = 0; i < seeds.length; i += CURRENT_STRIDE) {
+      const isWisp = i >= leakSeedStart * CURRENT_STRIDE;
+      if (i === leakSeedStart * CURRENT_STRIDE) wispOffset = used;
+      const azimuth = seeds[i + 1], y = seeds[i + 2], h = y / HEIGHT;
+      const x = seeds[i] * Math.cos(azimuth), z = seeds[i] * Math.sin(azimuth);
+      const rgb = Math.round(seeds[i + 4] * 255) << 16 |
+        Math.round(seeds[i + 5] * 255) << 8 | Math.round(seeds[i + 6] * 255);
+      for (const v of variants) {
+        const px = x * v.c - z * v.s, pz = x * v.s + z * v.c;
+        const py = y + v.lift * 4 * h * (1 - h);
+        const key = (Math.floor(py / cell) * width + half + Math.floor(pz / cell)) * width +
+          half + Math.floor(px / cell);
+        if (!isWisp && cells[key]) {
+          const slot = cells[key] - 1;
+          const count = ++data[slot + 6];
+          data[slot] += (px - data[slot]) / count;
+          data[slot + 1] += (pz - data[slot + 1]) / count;
+          data[slot + 2] += (py - data[slot + 2]) / count;
+          continue;
+        }
+        if (used === data.length) {
+          const larger = new Float32Array(data.length * 2);
+          larger.set(data);
+          data = larger;
+        }
+        if (!isWisp) cells[key] = used + 1;
+        data[used] = px;
+        data[used + 1] = pz;
+        data[used + 2] = py;
+        data[used + 4] = rgb;
+        const phase = (py * .057 + (azimuth + v.angle) * .65) / tau;
+        data[used + 5] = Math.floor((phase - Math.floor(phase)) * 256) & 255;
+        data[used + 6] = 1;
+        data[used + 7] = seeds[i + 7] + v.delay;
+        data[used + 8] = 1 / seeds[i + 8];
+        used += CURRENT_STRIDE;
+      }
     }
-    return data;
+    for (let i = 0; i < used; i += CURRENT_STRIDE) {
+      data[i + 3] = 20 / Math.max(1e-8, Math.hypot(data[i], data[i + 1])) - 1;
+      data[i + 6] = 1 + Math.min(.65, Math.log2(data[i + 6]) * .12);
+    }
+    return { data: data.subarray(0, used), wispOffset };
   }
 
   class CanvasParticleScene {
@@ -50,18 +90,20 @@
       this.lastPaint = -Infinity;
       if (!this.available) return;
 
-      const { points, currents, star, sky } = build();
+      const { points, currents, leakSeedStart, star, sky } = build();
       this.points = points;
       for (const p of points) {
         p.x = p.radius * Math.cos(p.angle);
         p.z = p.radius * Math.sin(p.angle);
       }
-      this.currents = prepareCurrents(currents);
+      const prepared = prepareCurrents(currents, leakSeedStart);
+      this.currents = prepared.data;
+      this.wispOffset = prepared.wispOffset;
       this.shimmer = new Float32Array(256);
       this.pulse = new Float32Array(HEIGHT + 1);
       this.assemblyEnds = 0;
-      for (let i = 0; i < currents.length; i += CURRENT_STRIDE) {
-        this.assemblyEnds = Math.max(this.assemblyEnds, currents[i + 7] + 1 / currents[i + 8] + .35);
+      for (let i = 0; i < this.currents.length; i += CURRENT_STRIDE) {
+        this.assemblyEnds = Math.max(this.assemblyEnds, this.currents[i + 7] + 1 / this.currents[i + 8] + .35);
       }
       this.star = star;
       this.sky = sky;
@@ -189,7 +231,7 @@
     drawCurrents(t) {
       if (t < window.WishPostModel.VORTEX) return;
       const yaw = spin(t) - Math.max(0, t - IMPACT) * .10;
-      const c = Math.cos(yaw), s = Math.sin(yaw);
+      let c = Math.cos(yaw), s = Math.sin(yaw);
       const {currents, pixels, depthBuffer, shimmer, pulse, w, h} = this;
       for (let i = 0; i < shimmer.length; i++) {
         const crest = .5 + .5 * Math.cos(i * tau / 256 - t * 1.8);
@@ -207,6 +249,13 @@
       const pixelProjection = this.scale * cameraDistance;
       for (let i = 0; i < currents.length; i += CURRENT_STRIDE) {
         let x = currents[i], z = currents[i + 1], y = currents[i + 2];
+        if (i >= this.wispOffset) {
+          if (i === this.wispOffset) {
+            c = Math.cos(spin(t)); s = Math.sin(spin(t));
+          }
+          const spread = leakScale(t, y);
+          x *= spread; z *= spread;
+        }
         let fresh = 0;
         if (forming) {
           const elapsed = t - currents[i + 7];
@@ -238,7 +287,7 @@
         if (wave) light *= pulse[currents[i + 2] | 0];
         const rgb = currents[i + 4] | 0;
         pixels[index] = rgba(((rgb >> 16) + fresh) * light, (((rgb >> 8) & 255) + fresh) * light,
-          ((rgb & 255) + fresh) * light, shimmer[currents[i + 5]]);
+          ((rgb & 255) + fresh) * light, Math.min(1, shimmer[currents[i + 5]] * currents[i + 6]));
       }
     }
 

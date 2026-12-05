@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE: STRIDE } = window.WishPostModel;
+  const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE: STRIDE, CURRENT_VARIANTS } = window.WishPostModel;
   const PITCH = -0.12;
   const CAMERA = 2.6 * HEIGHT;
   const layers = { sky: 0, world: 1, meteor: 2, wave: 3, star: 4, halo: 5, currents: 6 };
@@ -16,6 +16,8 @@
     attribute vec2 aTiming;
 
     uniform vec2 uViewport, uCurrentRotation;
+    // radial scale, height offset, onset delay and optional radial wisp amplitude
+    uniform vec4 uVariation;
     uniform float uDpr, uScale, uSprite, uTime, uYaw, uLayer;
     uniform bool uBloom;
     varying mediump vec4 vColor;
@@ -51,30 +53,40 @@
         alpha = aTiming.x * clamp(uTime / 0.9, 0.0, 1.0);
         depth = 0.0;
       } else if (uLayer == 1.0 || uLayer == 6.0) {
+        bool current = uLayer == 6.0;
         float age = uTime - aTiming.x;
+        float targetY = aPoint.z;
+        if (current) {
+          float heightFraction = targetY / HEIGHT;
+          targetY += uVariation.y * 4.0 * heightFraction * (1.0 - heightFraction);
+          age -= uVariation.z;
+        }
         float remaining = 0.0;
         if (uTime < IMPACT) {
           remaining = pow(1.0 - clamp(age / aTiming.y, 0.0, 1.0), 2.4);
         }
         vec2 plane;
-        if (uLayer == 6.0) {
-          // Current vertices are uploaded in Cartesian coordinates. The finished
-          // tree rotates as a unit, so its 400k vertices share one sine/cosine.
+        if (current) {
           plane = aPoint.xy;
+          float radialScale = uVariation.x;
+          if (uVariation.w > 0.0) {
+            float breath = .5 + .5 * sin((uTime - IMPACT) * 1.45 - targetY * .065);
+            radialScale *= 1.0 + uVariation.w * breath * breath;
+          }
           if (remaining > 0.0) {
             float radius = max(length(plane), 0.0001);
             float offset = -2.0 * remaining;
-            plane *= mix(radius, 20.0, remaining) / radius;
+            radialScale = mix(radialScale, 20.0 / radius, remaining);
             plane = mat2(cos(offset), sin(offset), -sin(offset), cos(offset)) * plane;
           }
-          plane = mat2(uCurrentRotation.x, uCurrentRotation.y,
+          plane = radialScale * mat2(uCurrentRotation.x, uCurrentRotation.y,
                        -uCurrentRotation.y, uCurrentRotation.x) * plane;
         } else {
           float radius = mix(aPoint.x, 20.0, remaining);
           float angle = aPoint.y - remaining * 2.0 - uYaw;
           plane = radius * vec2(cos(angle), sin(angle));
         }
-        float y = mix(aPoint.z, -4.0, remaining);
+        float y = mix(targetY, -4.0, remaining);
         vec4 p = project(vec3(plane.x, y, plane.y));
         pos = p.xy;
         depth = p.w;
@@ -87,9 +99,9 @@
         }
         color = min(vec3(1.0), (color + 0.6 * fresh) * (0.42 + 0.85 * depth) * (1.0 + pulse));
         alpha = step(0.0, age);
-        if (uLayer == 6.0) {
+        if (current) {
           float crest = 1.0 - abs(fract(aPoint.z * 0.009 + aPoint.x * 0.002 - uTime * 0.28) * 2.0 - 1.0);
-          alpha *= 0.24 + 0.43 * smoothstep(0.18, 0.92, crest);
+          alpha *= 0.20 + 0.45 * smoothstep(0.18, 0.92, crest);
         } else if (aPoint.z < 0.0) {
           alpha *= 0.75;
         }
@@ -207,7 +219,9 @@
       currents[i] = radius * Math.cos(angle);
       currents[i + 1] = radius * Math.sin(angle);
     }
-    ranges.currents = { first: data.length / STRIDE, count: currents.length / STRIDE };
+    const firstCurrent = data.length / STRIDE;
+    ranges.currents = { first: firstCurrent, count: model.leakSeedStart };
+    ranges.wisps = { first: firstCurrent + model.leakSeedStart, count: currents.length / STRIDE - model.leakSeedStart };
     return { data: new Float32Array(data), currents, ranges };
   }
 
@@ -240,7 +254,7 @@
         gl.vertexAttribPointer(location, size, gl.FLOAT, false, STRIDE * 4, offset * 4);
       }
       this.uniforms = Object.fromEntries(['uViewport', 'uDpr', 'uScale', 'uSprite', 'uTime',
-        'uYaw', 'uCurrentRotation', 'uLayer', 'uBloom'].map(name => [name, gl.getUniformLocation(this.program, name)]));
+        'uYaw', 'uCurrentRotation', 'uVariation', 'uLayer', 'uBloom'].map(name => [name, gl.getUniformLocation(this.program, name)]));
       gl.enable(gl.BLEND);
       gl.depthFunc(gl.LEQUAL);
       this.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, window.devicePixelRatio);
@@ -303,7 +317,6 @@
       gl.uniform1f(uniforms.uTime, this.time);
       gl.uniform1f(uniforms.uYaw, this.rotation % (2 * Math.PI));
       const currentYaw = -this.rotation + Math.max(0, this.time - IMPACT) * .10;
-      gl.uniform2f(uniforms.uCurrentRotation, Math.cos(currentYaw), Math.sin(currentYaw));
 
       const draw = name => {
         const { first, count } = this.ranges[name];
@@ -323,11 +336,30 @@
       gl.enable(gl.DEPTH_TEST);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform1i(uniforms.uBloom, 0);
-      if (this.time >= window.WishPostModel.VORTEX) draw('currents');
+      if (this.time >= window.WishPostModel.VORTEX) {
+        gl.uniform1f(uniforms.uLayer, layers.currents);
+        this.drawCurrents(this.ranges.currents, currentYaw, 0);
+        // These few threads pass through the spaces in the outer helix. Match
+        // its rotation so their slight radial excursion stays centered on a gap.
+        const progress = clamp((this.time - IMPACT) / 1.1, 0, 1);
+        const amplitude = 0.12 * progress * progress * (3 - 2 * progress);
+        this.drawCurrents(this.ranges.wisps, -this.rotation, amplitude);
+      }
       draw('world');
       draw('meteor');
       draw('wave');
       draw('star');
+    }
+
+    drawCurrents(range, yaw, wispAmplitude) {
+      const gl = this.gl;
+      // Ten distinct trajectories share each seed's immutable attributes.
+      for (const variant of CURRENT_VARIANTS) {
+        const angle = yaw + variant.angle;
+        gl.uniform2f(this.uniforms.uCurrentRotation, Math.cos(angle), Math.sin(angle));
+        gl.uniform4f(this.uniforms.uVariation, variant.radial, variant.lift, variant.delay, wispAmplitude);
+        gl.drawArrays(gl.POINTS, range.first, range.count);
+      }
     }
 
     destroy() {

@@ -12,13 +12,32 @@
   const VORTEX = 0.45;
   const VORTEX_DURATION = 1.75;
   const TAU = 2 * Math.PI;
-  const INNER_COUNT = 400000;
+  const CURRENT_SEED_COUNT = 400000;
+  // Ten nearby filaments of each sampled current. The first is its original
+  // centerline. Different radial, vertical and onset offsets keep them apart.
+  const CURRENT_VARIANTS = Object.freeze(Array.from({length: 10}, (_, i) => {
+    const phi = i * 2.399963229728653;
+    const spread = Math.sqrt(i / 9);
+    return Object.freeze({
+      angle: .043 * spread * Math.cos(phi),
+      radial: 1 + .013 * spread * Math.sin(phi),
+      lift: 1.9 * spread * Math.sin(phi * 1.4),
+      delay: .055 * spread * (.5 + .5 * Math.cos(phi * 1.8))
+    });
+  }));
+  const INNER_COUNT = CURRENT_SEED_COUNT * CURRENT_VARIANTS.length;
   // GPU and software renderer share this packed vertex layout:
   // radius, angle, height, size, red, green, blue, first appearance, travel time.
   const CURRENT_STRIDE = 9;
   const pale = [[247, 252, 255], [204, 239, 255], [170, 219, 255], [137, 195, 251]];
   const current = [[83, 148, 211], [119, 190, 241], [169, 222, 252], [225, 245, 255]];
   const ground = [[180, 222, 251], [135, 195, 240], [98, 163, 220], [71, 130, 190], [51, 101, 164]];
+
+  function leakScale(time, height) {
+    const fade = Math.max(0, Math.min(1, (time - 3.5) / 1.1));
+    const wave = .5 + .5 * Math.sin((time - 3.5) * 1.45 - height * .065);
+    return 1 + .12 * fade * fade * (3 - 2 * fade) * wave * wave;
+  }
 
   function build(seed = 0x4e6f656c) {
     let state = seed >>> 0;
@@ -64,14 +83,16 @@
 
     // Curved, narrow streams leave dark gaps between the folds of the inner canopy.
     // A quarter of the interior stars drift between those streams as fine powder.
-    const currents = new Float32Array(INNER_COUNT * CURRENT_STRIDE);
+    const currents = new Float32Array(CURRENT_SEED_COUNT * CURRENT_STRIDE);
     const sizes = [.65, .85, 1.12];
     const streams = Array.from({length: 23}, (_, i) => {
       const phase = i * TAU / 23;
       return {phase, winding: 8.5 + 2.2 * Math.cos(phase * 3)};
     });
     let sceneryState;
-    for (let i = 0; i < INNER_COUNT; ++i) {
+    let coreCount = 0;
+    let leakSeedStart = CURRENT_SEED_COUNT;
+    for (let i = 0; i < CURRENT_SEED_COUNT; ++i) {
       const h = 1 - (1 - random()) ** 0.64;
       const {phase, winding} = streams[i % streams.length];
       let angle = phase + h * winding + .45 * Math.sin(8 * h + phase) + between(-.095, .095);
@@ -80,7 +101,21 @@
         angle = random() * TAU;
         radius = between(.2, .84);
       }
-      const offset = i * CURRENT_STRIDE;
+      // A tiny group follows the midpoint between two strands for a short
+      // section. Only the middle of each tuft reaches the silhouette.
+      const band = h < .32 ? 0 : h < .565 ? 1 : 2;
+      const center = band === 0 ? .20 : band === 1 ? .44 : .69;
+      const distance = (h - center) / .042;
+      const isWisp = i % 61 === 0 && Math.abs(distance) < 1;
+      if (isWisp) {
+        const fringe = Math.sin(i * 2.399963);
+        const taper = 1 - distance * distance;
+        angle = TAU * (h * TURNS + (band + .5) / STRANDS) + .033 * fringe + .09 * distance;
+        const envelope = 1 + .14 * Math.sin(h * TURNS * TIERS * .9);
+        radius = envelope * (.77 + .163 * taper + .003 * fringe);
+      }
+      const row = isWisp ? --leakSeedStart : coreCount++;
+      const offset = row * CURRENT_STRIDE;
       currents[offset] = profile(h) * radius;
       currents[offset + 1] = angle;
       currents[offset + 2] = h * HEIGHT;
@@ -139,11 +174,12 @@
       return {x: random(), y: random() * 0.92, size: bright ? pick([2, 3]) : pick([1, 1, 2]),
         alpha: (bright ? between(180, 255) : between(60, 190)) / 255};
     });
-    return {points, currents, star, sky};
+    return {points, currents, leakSeedStart, star, sky};
   }
 
   window.WishPostModel = Object.freeze({
-    build, HEIGHT, RADIUS, INNER_COUNT, CURRENT_STRIDE, VORTEX, VORTEX_DURATION, METEOR: 2.3, IMPACT: 3.5,
+    build, leakScale, HEIGHT, RADIUS, INNER_COUNT, CURRENT_SEED_COUNT, CURRENT_VARIANTS,
+    CURRENT_STRIDE, VORTEX, VORTEX_DURATION, METEOR: 2.3, IMPACT: 3.5,
     TIP_HEIGHT: HEIGHT + 24, PULSE_SPEED: 620, PULSE_WIDTH: 68, WAVE_DURATION: 1.25, FLASH_DURATION: 0.32
   });
 })();
