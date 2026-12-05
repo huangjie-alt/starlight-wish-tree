@@ -17,14 +17,19 @@
 html { color-scheme: dark; background: #040916; }
 body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, serif; }
 .night {
+  --scene-width: 100vw;
+  --scene-height: 100vh;
+  --signature-right-inset: env(safe-area-inset-right);
+  --signature-bottom-inset: env(safe-area-inset-bottom);
   position: relative; isolation: isolate; overflow: hidden;
   display: grid; align-content: center; min-height: 100vh; min-height: 100svh;
   background: radial-gradient(ellipse at 37% 56%, #0b1b35, transparent 62%), #040916;
 }
+@supports (height: 100svh) { .night { --scene-height: 100svh; } }
 #stars { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; }
 .spread {
   position: relative; width: min(100%, 1810px); margin: auto; padding: 7vh 3.3vw 10vh 1.4vw;
-  min-height: 100vh; min-height: 100svh;
+  min-height: 100vh; min-height: var(--scene-height);
   display: grid; grid-template-columns: minmax(0,2.72fr) minmax(260px,1fr); align-items: center; gap: 2.4vw;
 }
 .code-display {
@@ -41,7 +46,7 @@ body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, s
 .code-display code { font: inherit; }
 #ocean {
   position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
-  display: block; width: 100vw; height: clamp(94px,28svh,295px); pointer-events: none;
+  display: block; width: var(--scene-width); height: clamp(94px,28svh,295px); pointer-events: none;
 }
 #ocean:not(.painted) { background: url("./night-ocean-still.webp?v=8") center / 100% 100% no-repeat; }
 .whale { position: relative; z-index: 1; width: 100%; aspect-ratio: 1.56; }
@@ -68,7 +73,9 @@ body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, s
 .words { font-size: clamp(16px,1.35vw,22px); line-height: 1.65; letter-spacing: .025em; color: #a8d4ff; }
 .words p { margin: 0 0 .66em; }
 .signature {
-  position: absolute; right: max(1.8vw,env(safe-area-inset-right)); bottom: max(1.7svh,env(safe-area-inset-bottom));
+  position: absolute;
+  right: max(calc(var(--scene-width) * .018),var(--signature-right-inset));
+  bottom: max(calc(var(--scene-height) * .017),var(--signature-bottom-inset));
   z-index: 2; margin: 0; color: #d9edff;
   font: 400 clamp(28px,2.55vw,38px)/1.24 "Pinyon Script","Brush Script MT",cursive;
 }
@@ -99,7 +106,7 @@ body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, s
 }
 @keyframes write-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes final-line { from { opacity: 0; } to { opacity: 1; } }
-@media (max-aspect-ratio: 1/1) {
+@media (max-aspect-ratio: 1/1) and ((min-width: 601px) or (pointer: fine) or (pointer: none)) {
   .spread { max-width: 680px; grid-template-columns: minmax(0,1fr); align-content: center; gap: 0; padding: 7svh 0 2.1svh; }
   .code-display { position: relative; top: auto; left: auto; max-width: none; margin-left: 8vw; font-size: 11.5px; }
   .whale { aspect-ratio: 1.60; }
@@ -113,13 +120,35 @@ body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, s
   .words { font-size: clamp(16px,4.4vw,20px); }
   .signature { position: relative; bottom: auto; right: auto; justify-self: end; margin: .2em 5vw 0 0; font-size: 30px; }
 }
-@media (orientation: landscape) and (max-height: 540px) {
-  .spread { padding: 2vh 2vw 9vh 1vw; gap: 2vw; grid-template-columns: minmax(0,2.13fr) minmax(205px,1fr); }
-  #ocean { height: 24svh; }
-  .whale { aspect-ratio: 1.60; }
-  .code-display { top: 1vh; left: 4vw; font-size: clamp(8px,1.6vh,11px); line-height: 1.25; }
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  html { overflow: hidden; }
+  .night {
+    --portrait-rotation: 1;
+    --scene-width: 100vh;
+    --scene-height: 100vw;
+    --signature-right-inset: env(safe-area-inset-bottom);
+    --signature-bottom-inset: env(safe-area-inset-left);
+    position: fixed; inset: 0 auto auto 0;
+    width: var(--scene-width); height: var(--scene-height); min-height: 0;
+    transform-origin: top left; transform: translateX(var(--scene-height)) rotate(90deg);
+  }
+  @supports (height: 100dvh) { .night { --scene-width: 100dvh; } }
+}
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  .spread {
+    padding: calc(var(--scene-height) * .02) calc(var(--scene-width) * .02)
+      calc(var(--scene-height) * .09) calc(var(--scene-width) * .01);
+    gap: calc(var(--scene-width) * .02); grid-template-columns: minmax(0,2.13fr) minmax(205px,1fr);
+  }
+  #ocean { height: calc(var(--scene-height) * .24); }
+  .whale { aspect-ratio: 1.60; max-height: calc(var(--scene-height) * .84); }
+  .code-display {
+    top: calc(var(--scene-height) * .01); left: calc(var(--scene-width) * .04);
+    font-size: clamp(8px,calc(var(--scene-height) * .016),11px); line-height: 1.25;
+  }
   .quote { font-size: 14px; font-size: clamp(13px,5.6cqi,16px); }
-  .words { font-size: clamp(12px,3.4vh,16px); line-height: 1.5; }
+  .words { font-size: clamp(12px,calc(var(--scene-height) * .034),16px); line-height: 1.5; }
   .words p { margin-bottom: .45em; }
   .signature { font-size: 23px; }
 }

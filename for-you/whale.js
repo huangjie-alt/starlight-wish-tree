@@ -37,15 +37,15 @@
     return {canvas, ctx:canvas.getContext('2d'), w:0, h:0, dpr:1};
   }
   const sky = layer('stars'), sea = layer('swimmer');
-  const ocean = typeof NightOcean==='undefined' ? null : new NightOcean(document.querySelector('#ocean'),sea.canvas);
+  const oceanCanvas=document.querySelector('#ocean');
+  const ocean = typeof NightOcean==='undefined' ? null : new NightOcean(oceanCanvas,sea.canvas);
   if (!sky.ctx || !sea.ctx || typeof WHALE_ROUTES === 'undefined' ||
       typeof WhaleGrains==='undefined' || typeof WhaleEntrance==='undefined' ||
       typeof WhaleCurrents==='undefined') return;
   const entrance=new WhaleEntrance();
   const flowAt=2.35, schoolAt=3.25;
   const waterAt=x=>ocean?.frame?ocean.waterline(x):sea.restWater;
-  function fit(l) {
-    const rect = l.canvas.getBoundingClientRect();
+  function fit(l,rect) {
     l.w = rect.width; l.h = rect.height; l.dpr = Math.min(2,devicePixelRatio || 1);
     l.canvas.width = Math.max(1,Math.round(l.w*l.dpr));
     l.canvas.height = Math.max(1,Math.round(l.h*l.dpr));
@@ -415,13 +415,23 @@
     request=requestAnimationFrame(frame);
   }
   function resize() {
-    const bodyBox=sea.canvas.parentElement.getBoundingClientRect();
-    const waterBox=document.querySelector('#ocean').getBoundingClientRect();
+    const rotated=getComputedStyle(main).getPropertyValue('--portrait-rotation').trim()==='1';
+    const screen=rotated?main.getBoundingClientRect():null;
+    // Undo the display rotation when measuring the unrotated Canvas scene.
+    const sceneBox=element=>{
+      const box=element.getBoundingClientRect();
+      if(!screen) return box;
+      return {left:box.top-screen.top,top:screen.right-box.right,width:box.height,height:box.width};
+    };
+    const bodyBox=sceneBox(sea.canvas.parentElement);
+    const waterBox=sceneBox(oceanCanvas);
     sea.stageHeight=bodyBox.height;
     sea.restWater=waterBox.top-bodyBox.top+waterBox.height*.17;
     sea.canvas.style.height=Math.max(bodyBox.height,sea.restWater+waterBox.height*.28)+'px';
-    [sky,sea].forEach(fit);
-    ocean?.resize();
+    const swimmerBox=sceneBox(sea.canvas);
+    fit(sky,sceneBox(sky.canvas));
+    fit(sea,swimmerBox);
+    ocean?.resize(waterBox,swimmerBox);
     if(ready) paint(motion.matches?22:elapsed);
   }
   function queueResize() {

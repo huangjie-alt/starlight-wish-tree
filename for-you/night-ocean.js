@@ -10,9 +10,8 @@ class NightOcean {
     this.sine=Float32Array.from({length:4096},(_,i)=>Math.sin(i*Math.PI/2048));
     this.last=-Infinity;
   }
-  resize() {
+  resize(rect=this.canvas.getBoundingClientRect(),whale=this.swimmer.getBoundingClientRect()) {
     if(!this.ctx) return;
-    const rect=this.canvas.getBoundingClientRect(), whale=this.swimmer.getBoundingClientRect();
     const density=Math.min(devicePixelRatio||1,1.65,1180/Math.max(1,rect.width));
     const w=Math.max(2,Math.round(rect.width*density)),h=Math.max(2,Math.round(rect.height*density));
     const mirrorLine=rect.top+.17*rect.height;
