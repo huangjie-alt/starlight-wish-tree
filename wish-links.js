@@ -16,6 +16,16 @@
   const byLength = phrases.map((phrase, id) => ({phrase, id}))
     .sort((a, b) => b.phrase.length - a.phrase.length);
 
+  function normalize(value) {
+    return [...String(value || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+      .replace(/[^\S\n]+/g, ' ')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{2,}/g, '\n')
+      .trim()].slice(0, 60).join('');
+  }
+
   function validWish(text) {
     if (typeof text !== 'string' || !text || text.length > 120) return false;
     const chars = Array.from(text);
@@ -102,5 +112,5 @@
     }
   }
 
-  window.WishLinks = Object.freeze({encode, decode});
+  window.WishLinks = Object.freeze({encode, decode, normalize});
 })();

@@ -1,4 +1,4 @@
-(() => {
+window.WishCreatorAccess.open(function startPage(sharedWish) {
   'use strict';
 
   let sceneCanvas = document.getElementById('scene');
@@ -20,9 +20,6 @@
   const saveGift = document.getElementById('saveGift');
   const closeShare = document.getElementById('closeShare');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const params = new URLSearchParams(window.location.search);
-  const giftToken = document.querySelector('meta[name="gift-token"]')?.content || params.get('s');
-  const sharedWish = normalizeWish((giftToken && window.WishLinks.decode(giftToken)) || params.get('wish'));
   const SHARE_URL = 'https://huangjie-alt.github.io/starlight-wish-tree/polar/';
   let renderer;
   let wish = '';
@@ -34,15 +31,6 @@
   const WISH_REVEAL_AT = MESSAGE_ENTER_AT + 1.65;
   const SECONDS_PER_LINE = .85;
 
-  function normalizeWish(value) {
-    return [...String(value || '')
-      .replace(/\r\n?/g, '\n')
-      .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
-      .replace(/[^\S\n]+/g, ' ')
-      .replace(/ *\n */g, '\n')
-      .replace(/\n{2,}/g, '\n')
-      .trim()].slice(0, 60).join('');
-  }
 
   function splitWishLines(value) {
     const lines = [];
@@ -99,9 +87,9 @@
 
   function startWish(value) {
     if (started) return;
-    wish = normalizeWish(value);
+    wish = window.WishLinks.normalize(value);
     if (!wish) return;
-    wishInput.blur();
+    wishInput?.blur();
     wishCaption.innerHTML = '';
     wishLineNodes = splitWishLines(wish).map(line => {
       const element = document.createElement('span');
@@ -156,14 +144,16 @@
     requestAnimationFrame(frame);
   }
 
-  wishInput.addEventListener('input', () => {
+  if (!sharedWish) {
+    wishInput.addEventListener('input', () => {
+      wishCount.textContent = `${[...wishInput.value].length} / 60`;
+    });
     wishCount.textContent = `${[...wishInput.value].length} / 60`;
-  });
-  wishCount.textContent = `${[...wishInput.value].length} / 60`;
-  wishForm.addEventListener('submit', event => {
-    event.preventDefault();
-    startWish(wishInput.value);
-  });
+    wishForm.addEventListener('submit', event => {
+      event.preventDefault();
+      startWish(wishInput.value);
+    });
+  }
   finishButton.addEventListener('click', () => {
     shareLink.value = buildShareLink();
     const qrWrap = document.getElementById('shareQrWrap');
@@ -247,8 +237,8 @@
     console.error(error);
     welcome.hidden = false;
     welcome.querySelector('.intro').textContent = '当前浏览器无法启动粒子效果，请用最新版 Edge 或 Chrome 打开。';
-    wishForm.querySelector('button').disabled = true;
+    if (wishForm) wishForm.querySelector('button').disabled = true;
   } finally {
     document.documentElement.classList.remove('opening-gift');
   }
-})();
+});

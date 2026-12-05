@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="写下祝福，看粉紫星尘汇聚成圣诞树。" />
     <title>写给你的星光圣诞树</title>
-    <link rel="stylesheet" href="./style.css?v=gift-qr" />
+    <link rel="stylesheet" href="./style.css?v=gate1" />
   </head>
   <body>
     <main class="screen" aria-label="星光圣诞树">
@@ -40,15 +40,12 @@
           <h1 id="welcomeTitle">把想说的话<br />写进星光里</h1>
           <p class="intro">写下一句祝福，看粉紫星尘在黑夜里汇聚成圣诞树，再把这份心意送给 TA。</p>
           <p class="landscape-hint">手机端请横屏观看。竖屏锁定时，点亮后向左横握手机即可。</p>
-          <form id="wishForm" class="wish-form">
-            <label for="wishInput">想对 TA 说的话</label>
-            <textarea id="wishInput" name="wish" maxlength="60" rows="3" placeholder="写下你想说的祝福" required>圣诞快乐！
-但愿这个冬天，爱与好运同在，
-在无法预料的未来里，我们平安就好。
-祝眉目舒展，顺问冬安。</textarea>
+          <form id="creatorGate" class="wish-form creator-gate" novalidate>
+            <label for="creatorPin">制作口令</label>
+            <input id="creatorPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" enterkeyhint="go" placeholder="输入交付包里的四位数字" aria-describedby="creatorStatus" required />
             <div class="wish-form__footer">
-              <span id="wishCount" aria-live="polite">50 / 60</span>
-              <button class="primary-button" type="submit">开始点亮</button>
+              <span id="creatorStatus" role="status"></span>
+              <button class="primary-button" type="submit">进入制作</button>
             </div>
           </form>
         </div>
@@ -82,9 +79,11 @@
     <script src="./post-model.js?v=post1"></script>
     <script src="./particle-scene.js?v=post1"></script>
     <script src="./canvas-scene.js?v=post1"></script>
-    <script src="./wish-links.js?v=gift-cards"></script>
+    <script src="./wish-links.js?v=gate1"></script>
     <script src="./gift-file.js?v=gift-cards"></script>
+    <script src="./creator-payload.js?v=gate1"></script>
+    <script src="./creator-access.js?v=gate1"></script>
     <script src="./gift-qr.js?v=gift-qr"></script>
-    <script src="./app.js?v=gift-qr"></script>
+    <script src="./app.js?v=gate1"></script>
   </body>
 </html>

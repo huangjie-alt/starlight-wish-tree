@@ -64,10 +64,13 @@ h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.18; letter-spa
 .intro { margin: 18px 0 32px; color: #d9bcca; font-size: 16px; line-height: 1.72; }
 .landscape-hint { display: none; }
 .wish-form label, .share-panel label { display: block; margin: 0 0 10px; color: #f4dce9; font-size: 14px; font-weight: 600; }
-.wish-form textarea, .share-panel input { display: block; width: 100%; border: 1px solid rgba(255,186,220,.23); border-radius: 14px; outline: none; background: rgba(9,5,11,.84); color: #fff7fb; }
+.wish-form textarea, .creator-gate input, .share-panel input { display: block; width: 100%; border: 1px solid rgba(255,186,220,.23); border-radius: 14px; outline: none; background: rgba(9,5,11,.84); color: #fff7fb; }
+.creator-gate input { min-height: 48px; padding: 10px 16px; font-size: 16px; }
+.creator-gate .primary-button { flex-shrink: 0; }
+.creator-gate .primary-button:disabled { opacity: .65; }
 .wish-form textarea { min-height: 120px; padding: 16px 18px; resize: vertical; line-height: 1.65; font-size: 16px; }
 .wish-form textarea::placeholder { color: #a07d91; }
-.wish-form textarea:focus, .share-panel input:focus { border-color: #ff9fcb; box-shadow: 0 0 0 3px rgba(255,111,181,.14); }
+.wish-form textarea:focus, .creator-gate input:focus, .share-panel input:focus { border-color: #ff9fcb; box-shadow: 0 0 0 3px rgba(255,111,181,.14); }
 .wish-form__footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 18px; }
 .wish-form__footer span { color: #b994a7; font-size: 13px; }
 .primary-button, .secondary-button, .finish-button { border: 1px solid transparent; border-radius: 999px; min-height: 46px; padding: 10px 24px; font-size: 15px; font-weight: 700; }
@@ -266,14 +269,14 @@ h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.18; letter-spa
 .eyebrow { color: #b3e1ed; }
 .intro, .share-panel p:not(.eyebrow) { color: #c5d6df; }
 .wish-form label, .share-panel label { color: #e4f1f5; }
-.wish-form textarea, .share-panel input {
+.wish-form textarea, .creator-gate input, .share-panel input {
   color: #eeF9ff;
   border-color: rgba(162,205,223,.32);
   background: rgba(1,11,23,.78);
   caret-color: #c0f2ff;
 }
 .wish-form textarea::placeholder { color: #98aebc; }
-.wish-form textarea:focus, .share-panel input:focus {
+.wish-form textarea:focus, .creator-gate input:focus, .share-panel input:focus {
   border-color: #a6e1f8;
   box-shadow: 0 0 0 3px rgba(123,199,236,.17);
 }
@@ -548,15 +551,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h1 id="welcomeTitle">点亮你的<br />极夜圣诞树</h1>
           <p class="intro">写下祝福，送给想一起看极光的人。</p>
           <p class="landscape-hint">手机端请横屏观看。竖屏锁定时，点亮后向左横握手机即可。</p>
-          <form id="wishForm" class="wish-form">
-            <label for="wishInput">想对 TA 说的话</label>
-            <textarea id="wishInput" name="wish" maxlength="60" rows="3" placeholder="写下你想说的祝福" required>圣诞快乐！
-但愿这个冬天，爱与好运同在，
-在无法预料的未来里，我们平安就好。
-祝眉目舒展，顺问冬安。</textarea>
+          <form id="creatorGate" class="wish-form creator-gate" novalidate>
+            <label for="creatorPin">制作口令</label>
+            <input id="creatorPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" enterkeyhint="go" placeholder="输入交付包里的四位数字" aria-describedby="creatorStatus" required />
             <div class="wish-form__footer">
-              <span id="wishCount" aria-live="polite">50 / 60</span>
-              <button class="primary-button" type="submit">开始点亮</button>
+              <span id="creatorStatus" role="status"></span>
+              <button class="primary-button" type="submit">进入制作</button>
             </div>
           </form>
         </div>
@@ -1718,6 +1718,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   const byLength = phrases.map((phrase, id) => ({phrase, id}))
     .sort((a, b) => b.phrase.length - a.phrase.length);
 
+  function normalize(value) {
+    return [...String(value || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+      .replace(/[^\S\n]+/g, ' ')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{2,}/g, '\n')
+      .trim()].slice(0, 60).join('');
+  }
+
   function validWish(text) {
     if (typeof text !== 'string' || !text || text.length > 120) return false;
     const chars = Array.from(text);
@@ -1804,7 +1814,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
   }
 
-  window.WishLinks = Object.freeze({encode, decode});
+  window.WishLinks = Object.freeze({encode, decode, normalize});
 })();
 
 </script>
@@ -1872,6 +1882,79 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
 
   window.WishGiftFile = Object.freeze({prepare, save});
+})();
+
+</script>
+    <script data-card-script>
+window.WishCreatorPayload = {"iterations":600000,"salt":"dlFAbcXL3oYhhtlOH9Bl9w==","iv":"p/PNC5QfJ3B67nbL","data":"dR1tO9E5HYM5ZUKP6YH4vfXjMya/7I+QYeSuNf03bkstQkgIYmTOey8s8e/89IZvLnr5gEPpZWNX5na8goSu7VHTQe/5L4+2VQRpjignCLet4d39dHJK4gkdX+LhB8cjKY5zoQYVQKr2g4hOnlg2u49jABPK6BvLbT13a0vTM3soW0t0uZIncroVI9UjwZ3Y6NxCXdSY+Kc8dOvSSo8j5jSEkCeu4oKfMcimdOPTIQK0baZYp+UKw6ZVxpvYeifVvMI+s9gfIygUNcCIc7HlCdgATI49BrNHEzbx/AHyPcvTOTz9d5Nz0R1myTrxxyYkHVU00SQEgX6ZfgUItTk401yABNRgVUKkTFJNcKiPCcqHhmJ9ERm6Mn6E+KxP7pJtdAsLnstozzFiveY2F1P2Nm++UFWGmz/KeAhv5CgipAI/uhmpg4+o7g6xcKgsZZHRhWICCVqXFU/wlWkQP7VHUeOdQJ93RJruWdbpkMNqvUtDWkuVGviNLT938ny8rTk2jb0l64hx3dpV+SdpGMnmDb18wI3cUCNAE0o2G85nUvrSUlrNG1PYPneF58GolxKCyWATyk9VmaxkX+PENlp1Kq4pvRf3u7KSGYTgXiHO05YHU+XNoIBltFG3yAGvp+1ePyWaPPgNsaFeJSCreKjMONKxe8nkqa1B7KcAe4BM1Yfnr3RfI6e8EkgD38jNkqtkxnQHoW6R9EZW29IPuvH46zoVBtz1eCEEdjqaYwz9L+KlE8usdsj8iJ/7wCj0XvdsW6M4GalamnUH6EHA7AXISeUymtHwNxZ0Udd1skMqnUpl8gnNUNel6YbLpIX27npNuDrZEwmBlDDAXqsrpg=="};
+
+</script>
+    <script data-card-script>
+(() => {
+  'use strict';
+
+  function bytes(encoded) {
+    return Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0));
+  }
+
+  async function unlockForm(code) {
+    const {iterations, salt, iv, data} = window.WishCreatorPayload;
+    const crypto = window.crypto.subtle;
+    const source = await crypto.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.deriveKey({name: 'PBKDF2', hash: 'SHA-256', iterations, salt: bytes(salt)},
+      source, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+    const html = await crypto.decrypt({name: 'AES-GCM', iv: bytes(iv)}, key, bytes(data));
+    const template = document.createElement('template');
+    template.innerHTML = new TextDecoder().decode(html);
+    return template.content;
+  }
+
+  function open(startPage) {
+    const params = new URLSearchParams(window.location.search);
+    const token = document.querySelector('meta[name="gift-token"]')?.content || params.get('s');
+    const wish = window.WishLinks.normalize((token && window.WishLinks.decode(token)) || params.get('wish'));
+    const form = document.getElementById('creatorGate');
+    if (wish) {
+      form.hidden = true;
+      startPage(wish);
+      return;
+    }
+    document.documentElement.classList.remove('opening-gift');
+    const input = document.getElementById('creatorPin');
+    const status = document.getElementById('creatorStatus');
+    const button = form.querySelector('button');
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (button.disabled) return;
+      if (!/^\d{4}$/.test(input.value)) {
+        status.textContent = '请输入四位数字制作口令。';
+        input.focus();
+        return;
+      }
+      if (!window.crypto?.subtle || !window.WishCreatorPayload) {
+        status.textContent = '制作页未能加载。请用系统浏览器打开原制作链接，再试一次。';
+        return;
+      }
+      button.disabled = true;
+      status.textContent = '正在解锁…';
+      let editor;
+      try {
+        editor = await unlockForm(input.value);
+      } catch (error) {
+        button.disabled = false;
+        status.textContent = error.name === 'OperationError' ? '口令不正确，请重新输入。' : '解锁失败，请刷新后重试。';
+        input.focus();
+        input.select();
+        return;
+      }
+      input.value = '';
+      form.replaceWith(editor);
+      startPage('');
+      document.getElementById('wishInput').focus();
+    });
+  }
+
+  window.WishCreatorAccess = Object.freeze({open});
 })();
 
 </script>
@@ -4228,7 +4311,7 @@ var qrcode = function() {
 
 </script>
     <script data-card-script>
-(() => {
+window.WishCreatorAccess.open(function startPage(sharedWish) {
   'use strict';
 
   let sceneCanvas = document.getElementById('scene');
@@ -4250,9 +4333,6 @@ var qrcode = function() {
   const saveGift = document.getElementById('saveGift');
   const closeShare = document.getElementById('closeShare');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const params = new URLSearchParams(window.location.search);
-  const giftToken = document.querySelector('meta[name="gift-token"]')?.content || params.get('s');
-  const sharedWish = normalizeWish((giftToken && window.WishLinks.decode(giftToken)) || params.get('wish'));
   const SHARE_URL = 'https://huangjie-alt.github.io/starlight-wish-tree/polar/';
   let renderer;
   let wish = '';
@@ -4264,15 +4344,6 @@ var qrcode = function() {
   const WISH_REVEAL_AT = MESSAGE_ENTER_AT + 1.65;
   const SECONDS_PER_LINE = .85;
 
-  function normalizeWish(value) {
-    return [...String(value || '')
-      .replace(/\r\n?/g, '\n')
-      .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
-      .replace(/[^\S\n]+/g, ' ')
-      .replace(/ *\n */g, '\n')
-      .replace(/\n{2,}/g, '\n')
-      .trim()].slice(0, 60).join('');
-  }
 
   function splitWishLines(value) {
     const lines = [];
@@ -4329,9 +4400,9 @@ var qrcode = function() {
 
   function startWish(value) {
     if (started) return;
-    wish = normalizeWish(value);
+    wish = window.WishLinks.normalize(value);
     if (!wish) return;
-    wishInput.blur();
+    wishInput?.blur();
     wishCaption.innerHTML = '';
     wishLineNodes = splitWishLines(wish).map(line => {
       const element = document.createElement('span');
@@ -4386,14 +4457,16 @@ var qrcode = function() {
     requestAnimationFrame(frame);
   }
 
-  wishInput.addEventListener('input', () => {
+  if (!sharedWish) {
+    wishInput.addEventListener('input', () => {
+      wishCount.textContent = `${[...wishInput.value].length} / 60`;
+    });
     wishCount.textContent = `${[...wishInput.value].length} / 60`;
-  });
-  wishCount.textContent = `${[...wishInput.value].length} / 60`;
-  wishForm.addEventListener('submit', event => {
-    event.preventDefault();
-    startWish(wishInput.value);
-  });
+    wishForm.addEventListener('submit', event => {
+      event.preventDefault();
+      startWish(wishInput.value);
+    });
+  }
   finishButton.addEventListener('click', () => {
     shareLink.value = buildShareLink();
     const qrWrap = document.getElementById('shareQrWrap');
@@ -4477,11 +4550,11 @@ var qrcode = function() {
     console.error(error);
     welcome.hidden = false;
     welcome.querySelector('.intro').textContent = '当前浏览器无法启动粒子效果，请用最新版 Edge 或 Chrome 打开。';
-    wishForm.querySelector('button').disabled = true;
+    if (wishForm) wishForm.querySelector('button').disabled = true;
   } finally {
     document.documentElement.classList.remove('opening-gift');
   }
-})();
+});
 
 </script>
     <script data-card-script>

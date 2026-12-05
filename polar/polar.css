@@ -116,14 +116,14 @@
 .eyebrow { color: #b3e1ed; }
 .intro, .share-panel p:not(.eyebrow) { color: #c5d6df; }
 .wish-form label, .share-panel label { color: #e4f1f5; }
-.wish-form textarea, .share-panel input {
+.wish-form textarea, .creator-gate input, .share-panel input {
   color: #eeF9ff;
   border-color: rgba(162,205,223,.32);
   background: rgba(1,11,23,.78);
   caret-color: #c0f2ff;
 }
 .wish-form textarea::placeholder { color: #98aebc; }
-.wish-form textarea:focus, .share-panel input:focus {
+.wish-form textarea:focus, .creator-gate input:focus, .share-panel input:focus {
   border-color: #a6e1f8;
   box-shadow: 0 0 0 3px rgba(123,199,236,.17);
 }
