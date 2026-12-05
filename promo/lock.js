@@ -2,6 +2,9 @@
   'use strict';
   const status = document.querySelector('#unlock-status');
   const form = document.querySelector('#unlock-form');
+  const bundle = document.body.dataset.bundle;
+  const bundleRoot = bundle ? new URL(bundle, location.href) : null;
+  const pageTitle = document.title;
   const iterations = 600000;
 
   function keyBytes(text) {
@@ -33,18 +36,20 @@
 
   async function readView(url, key) {
     if (!/^[A-Za-z0-9_-]{43}$/.test(key)) throw new Error('Invalid share key');
-    return decrypt(await readFile(url), key, false);
+    const payload = bundleRoot ? new URL('view.enc', bundleRoot) : url;
+    return decrypt(await readFile(payload), key, false);
   }
 
   function openPage(html) {
     document.open();
     document.write(html);
     document.close();
+    if (bundleRoot) document.title = pageTitle;
   }
 
   window.PromoTest = Object.freeze({readView});
   if (!window.crypto?.subtle) {
-    status.textContent = '请用手机系统浏览器打开 HTTPS 测试链接。';
+    status.textContent = '请用手机系统浏览器打开 HTTPS 贺卡链接。';
     if (form) form.querySelector('button').disabled = true;
     return;
   }
@@ -66,12 +71,12 @@
     button.disabled = true;
     status.textContent = '正在解锁…';
     try {
-      payload ??= await readFile(new URL('page.enc', location.href));
+      payload ??= await readFile(new URL('page.enc', bundleRoot || location.href));
       const html = await decrypt(payload, input.value, true);
       input.value = '';
       openPage(html);
     } catch (error) {
-      status.textContent = error.name === 'OperationError' ? '密码不正确，请重试。' : '测试页未能加载，请重试。';
+      status.textContent = error.name === 'OperationError' ? '密码不正确，请重试。' : '贺卡未能加载，请重试。';
       input.focus();
       input.select();
     } finally {
