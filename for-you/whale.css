@@ -4,6 +4,11 @@
   font-display: swap;
 }
 * { box-sizing: border-box; }
+@font-face {
+  font-family: "Pinyon Script";
+  src: url("../PinyonScript-Regular.ttf") format("truetype");
+  font-display: swap;
+}
 html { color-scheme: dark; background: #040916; }
 body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, serif; }
 .night {
@@ -35,15 +40,27 @@ body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, s
 }
 #ocean:not(.painted) { background: url("./night-ocean-still.webp?v=8") center / 100% 100% no-repeat; }
 .whale { position: relative; z-index: 1; width: 100%; aspect-ratio: 1.56; }
-.whale img { position: absolute; inset: 0; margin: auto; width: 98%; height: auto; transform: scaleX(-1); }
+.still-whale { position: absolute; top: 50%; left: 1%; width: 98%; transform: translateY(-50%) scaleX(-1); }
+#whale-picture { display: block; width: 100%; height: auto; }
+.still-eye { position: absolute; left: 27.34375%; top: 40.14599%; width: 8.125%; height: auto; }
 #swimmer { position: absolute; inset: 0; width: 100%; height: 100%; }
-.swimming .whale img { visibility: hidden; }
+.swimming .still-whale { visibility: hidden; }
 .letter { position: relative; }
 .salutation { margin: 0 0 1em; font-size: clamp(15px,1.17vw,19px); letter-spacing: .12em; color: #ade2e7; }
 h1 { margin: 0 0 .58em; font-size: clamp(34px,3.5vw,62px); font-weight: 400; line-height: 1.25; letter-spacing: .035em; }
 .words { font-size: clamp(16px,1.35vw,22px); line-height: 1.75; letter-spacing: .025em; }
 .words p { margin: 0 0 .64em; }
-.signature { margin: 1.3em 0 0; font-size: clamp(15px,1.1vw,18px); color: #a4dfe7; }
+.signature {
+  position: absolute; right: max(4.8%,env(safe-area-inset-right)); bottom: max(3.7svh,env(safe-area-inset-bottom));
+  z-index: 2; margin: 0; color: #d9edff;
+  font: 400 clamp(40px,4.1vw,65px)/1.24 "Pinyon Script","Brush Script MT",cursive;
+  text-shadow: 0 1px 5px #07152f, 0 0 12px #83d2ff70;
+}
+.signature .ink { position: relative; padding: .06em .22em .17em .1em; }
+.signature .ink::after {
+  content: ""; position: absolute; left: 26%; right: 2%; bottom: .17em; height: .17em;
+  border-bottom: 1px solid #a8d7ebbd; border-radius: 0 0 70% 50%; transform: rotate(-7deg);
+}
 .ink, .code-display code { display: inline-block; max-width: 100%; }
 .code-display li.running code { color: #e4fffa; text-shadow: 0 0 5px #7bd8cf70; }
 @media (prefers-reduced-motion: no-preference) {
@@ -69,6 +86,7 @@ h1 { margin: 0 0 .58em; font-size: clamp(34px,3.5vw,62px); font-weight: 400; lin
   .salutation { font-size: 15px; margin-bottom: .6em; }
   h1 { font-size: clamp(32px,8.3vw,48px); }
   .words { font-size: clamp(16px,4.4vw,20px); }
+  .signature { position: relative; bottom: auto; right: auto; justify-self: end; margin: .2em max(8%,calc((100% - 400px)/2)) 0 0; font-size: 42px; }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .spread { padding: 2vh 2vw 9vh 1vw; gap: 2vw; grid-template-columns: minmax(0,2.13fr) minmax(205px,1fr); }
@@ -79,7 +97,7 @@ h1 { margin: 0 0 .58em; font-size: clamp(34px,3.5vw,62px); font-weight: 400; lin
   h1 { font-size: clamp(23px,6.3vh,34px); margin-bottom: .4em; }
   .words { font-size: clamp(12px,3.4vh,16px); line-height: 1.5; }
   .words p { margin-bottom: .45em; }
-  .signature { margin-top: .8em; font-size: 12px; }
+  .signature { bottom: max(1.8svh,env(safe-area-inset-bottom)); font-size: clamp(29px,8svh,40px); }
 }
 @media (forced-colors: active) {
   .code-display li.running code { color: CanvasText; text-shadow: none; }

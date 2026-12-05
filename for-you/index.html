@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex">
   <meta name="description" content="把书合上一会儿，陪一头慢吞吞的鲸，游过这片星海。">
   <title>星海里的鲸 · 给我的朋友</title>
-  <link rel="stylesheet" href="./whale.css?v=8">
+  <link rel="stylesheet" href="./whale.css?v=9">
 </head>
 <body>
   <main class="night">
@@ -24,7 +24,10 @@
         </ol>
       </aside>
       <div class="whale" role="img" aria-label="星鲸向右游，鱼群跟在身后。下方的粒子海浪起伏，映出鲸摆尾的倒影。">
-        <img id="whale-picture" src="./starlit-whale.webp" width="1918" height="820" alt="" fetchpriority="high">
+        <div class="still-whale">
+          <img id="whale-picture" src="./starlit-whale.webp" width="1918" height="820" alt="" fetchpriority="high">
+          <img class="still-eye" src="./whale-eye.webp" width="156" height="96" alt="">
+        </div>
         <canvas id="swimmer" aria-hidden="true"></canvas>
       </div>
       <canvas id="ocean" aria-hidden="true"></canvas>
@@ -37,8 +40,8 @@
           <p><span class="ink">今天只弄懂了一小步，那也算数。</span><br><span class="ink">明天想再试，我陪你一起琢磨。</span></p>
           <p><span class="ink">要是只想吐槽，我也爱听。</span></p>
         </div>
-        <p class="signature"><span class="ink">你的朋友 ✦</span></p>
       </article>
+      <p class="signature"><span class="ink">huangjie</span></p>
     </div>
   </main>
   <script src="./flow-paths.js?v=3"></script>
@@ -47,6 +50,6 @@
   <script src="./whale-grains.js?v=5"></script>
   <script src="./whale-currents.js?v=6"></script>
   <script src="./night-ocean.js?v=8"></script>
-  <script src="./whale.js?v=8"></script>
+  <script src="./whale.js?v=9"></script>
 </body>
 </html>

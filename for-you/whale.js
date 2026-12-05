@@ -1,5 +1,11 @@
 (() => {
   'use strict';
+  const recipient = new URLSearchParams(location.hash.slice(1)).get('to')?.trim();
+  if (recipient) {
+    const salutation = '给' + Array.from(recipient).slice(0,24).join('');
+    document.querySelector('.salutation .ink').textContent = salutation;
+    document.title = '星海里的鲸 · ' + salutation;
+  }
   const main = document.querySelector('.night');
   const picture = document.querySelector('#whale-picture');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -100,7 +106,48 @@
   const currents=new WhaleCurrents();
   // The fine surface stars and the larger moving lights have different jobs.
   // Preserve contrast in the throat grooves and in the narrow gap around the near fin.
-  let skin=null, eyeDetail=null;
+  let skin=null, eyeField=null;
+  const eye={x:201,y:126,w:52,h:32};
+  // Borrow nearby unbroken stardust to feather out the photographic eyelids.
+  function makeEyeField(source) {
+    const field=document.createElement('canvas');
+    field.width=eye.w*3; field.height=eye.h*3;
+    const c=field.getContext('2d'), sx=source.width/640, sy=source.height/274;
+    c.drawImage(source,(eye.x-eye.w/2+40)*sx,(eye.y-eye.h/2-8)*sy,
+      eye.w*sx,eye.h*sy,0,0,field.width,field.height);
+    c.scale(field.width/2,field.height/2);
+    const shade=c.createRadialGradient(1,1,0,1,1,.72);
+    shade.addColorStop(0,'rgba(4,15,32,.54)'); shade.addColorStop(1,'rgba(4,15,32,0)');
+    c.fillStyle=shade; c.fillRect(0,0,2,2);
+    const edge=c.createRadialGradient(1,1,0,1,1,1);
+    edge.addColorStop(0,'#000'); edge.addColorStop(.7,'#000'); edge.addColorStop(1,'transparent');
+    c.globalCompositeOperation='destination-in'; c.fillStyle=edge; c.fillRect(0,0,2,2);
+    return field;
+  }
+
+  // Two broken arcs of independent grains leave a little dark space between them.
+  const eyeStars=[];
+  for(const [count,width,height,offset] of [[14,8,-3.2,0],[9,6.5,2.1,.5]]) {
+    for(let i=0;i<count;i++) {
+      const u=i/(count-1), phase=(i+offset)*2.39996;
+      const x=(u*2-1)*width;
+      eyeStars.push({x,y:height*Math.sin(Math.PI*u)+.1*x+.25*Math.sin(phase),
+        r:.32+.43*Math.sin(Math.PI*u)**2,phase,color:height<0?'#c2e6ff':'#94c6e5'});
+    }
+  }
+  eyeStars.push({x:-1.4,y:-.6,r:1.12,phase:1,color:'#edfcff'},
+    {x:.45,y:-1.1,r:.52,phase:3,color:'#b9eaff'},
+    {x:-2.9,y:.65,r:.34,phase:5,color:'#9dd3f6'});
+  function drawEyeStars(ctx,t,opacity) {
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    for (const p of eyeStars) {
+      const pulse=Math.sin(t*1.45+p.phase);
+      ctx.globalAlpha=opacity*(.80+.16*pulse);
+      ctx.fillStyle=p.color; ctx.beginPath();
+      ctx.arc(p.x+.13*pulse,p.y+.10*Math.cos(t+p.phase),p.r,0,TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
   const jewels=[];
   function sampleDetails() {
     const material=document.createElement('canvas');
@@ -128,13 +175,8 @@
     }
     ctx.putImageData(image,0,0);
     skin=material;
-    eyeDetail=document.createElement('canvas');
-    eyeDetail.width=80; eyeDetail.height=50;
-    const eyeCtx=eyeDetail.getContext('2d');
-    eyeCtx.drawImage(skin,362,227,80,50,0,0,80,50);
-    const feather=eyeCtx.createRadialGradient(40,25,6,40,25,27);
-    feather.addColorStop(0,'#000'); feather.addColorStop(.54,'#000'); feather.addColorStop(1,'transparent');
-    eyeCtx.globalCompositeOperation='destination-in'; eyeCtx.fillStyle=feather; eyeCtx.fillRect(0,0,80,50);
+    eyeField=makeEyeField(material);
+    ctx.drawImage(eyeField,(eye.x-eye.w/2)*2,(eye.y-eye.h/2)*2,eye.w*2,eye.h*2);
     fineGrains.setDetails(dust,jewels);
   }
 
@@ -282,22 +324,6 @@
     }
     currents.render(ctx,t,displacement,thickness,entrance,ice);
     ctx.globalCompositeOperation='lighter';
-    // Keep one catchlight on the eye. Trace its socket if the detailed art is unavailable.
-    const eyeX=201, eyeY=126+bend(201,126);
-    if(eyeDetail) {
-      ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=smooth((t-1.8)/1.48);
-      ctx.drawImage(eyeDetail,eyeX-20,eyeY-12.5,40,25);
-      ctx.globalCompositeOperation='lighter';
-    } else {
-      ctx.globalCompositeOperation='source-over';
-      ctx.fillStyle='#031020'; ctx.globalAlpha=formation*.9;
-      ctx.beginPath(); ctx.ellipse(eyeX,eyeY,6.1,3.8,-.075,0,TAU); ctx.fill();
-      ctx.globalCompositeOperation='lighter';
-      ctx.strokeStyle='#99ccf2'; ctx.lineWidth=.65;
-      ctx.beginPath(); ctx.ellipse(eyeX,eyeY,7.3,4.2,-.075,Math.PI,TAU); ctx.stroke();
-    }
-    ctx.globalAlpha=smooth((t-window.WishPostModel.IMPACT)/.25)*.85;
-    ctx.drawImage(ice,eyeX-3,eyeY-2.5,4.3,4.3);
     for(let i=1;i<paths.length;i+=3) {
       const r=paths[i],u=fract(r.shift*1.18+i*.43),v=u*r.last,k=Math.floor(v)*2,f=v%1;
       const x=r.points[k]+(r.points[k+2]-r.points[k])*f;
@@ -307,6 +333,14 @@
       ctx.drawImage(ice,x-d/2,y-d/2,d,d);
     }
     renderJewels(ctx,t,smooth((t-2.6)/.9));
+    ctx.save(); ctx.translate(eye.x,eye.y+bend(eye.x,eye.y));
+    const eyeLight=smooth((t-1.85)/1.5);
+    if(eyeField) {
+      ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=.84*eyeLight;
+      ctx.drawImage(eyeField,-eye.w/2,-eye.h/2,eye.w,eye.h);
+    }
+    drawEyeStars(ctx,t,eyeLight);
+    ctx.restore();
     entrance.lightAt(ctx,t,ice);
     ctx.restore();
     ctx.globalCompositeOperation='source-over';
