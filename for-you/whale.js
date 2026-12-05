@@ -17,6 +17,7 @@
     return {canvas, ctx:canvas.getContext('2d'), w:0, h:0, dpr:1};
   }
   const sky = layer('stars'), sea = layer('swimmer');
+  const ocean = typeof NightOcean==='undefined' ? null : new NightOcean(document.querySelector('#ocean'));
   if (!sky.ctx || !sea.ctx || typeof WHALE_ROUTES === 'undefined' ||
       typeof WhaleGrains==='undefined' || typeof WhaleEntrance==='undefined' ||
       typeof WhaleCurrents==='undefined' || !window.WishPostModel) return;
@@ -356,7 +357,7 @@
     }
   }
   let elapsed=0,previous=null,request=0,ready=false,resizeRequest=0;
-  function paint(t) { paintSky(t); paintWhale(t); highlightCode(t); }
+  function paint(t) { paintSky(t); ocean?.render(t); paintWhale(t); highlightCode(t); }
   function frame(now) {
     request=0;
     if(previous!==null && now-previous<1000/32) { request=requestAnimationFrame(frame); return; }
@@ -374,6 +375,7 @@
   }
   function resize() {
     [sky,sea].forEach(fit);
+    ocean?.resize();
     if(ready) paint(motion.matches?22:elapsed);
   }
   function queueResize() {
