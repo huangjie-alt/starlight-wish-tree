@@ -17,7 +17,7 @@
     return {canvas, ctx:canvas.getContext('2d'), w:0, h:0, dpr:1};
   }
   const sky = layer('stars'), sea = layer('swimmer');
-  const ocean = typeof NightOcean==='undefined' ? null : new NightOcean(document.querySelector('#ocean'));
+  const ocean = typeof NightOcean==='undefined' ? null : new NightOcean(document.querySelector('#ocean'),sea.canvas);
   if (!sky.ctx || !sea.ctx || typeof WHALE_ROUTES === 'undefined' ||
       typeof WhaleGrains==='undefined' || typeof WhaleEntrance==='undefined' ||
       typeof WhaleCurrents==='undefined' || !window.WishPostModel) return;
@@ -52,7 +52,7 @@
       const size = .55+1.05*a*a;
       ctx.globalAlpha = .22+.55*a+.16*Math.sin(p*TAU+t*(.25+a*.5));
       const travel=voyageAge(t)*(.006+.023*a*a)*Math.min(w,900);
-      const x=fract(u+travel/w)*w;
+      const x=fract(u-travel/w)*w;
       ctx.fillRect(x,fract(v-t*.00035)*h,size,size);
     }
     ctx.globalCompositeOperation = 'lighter';
@@ -171,8 +171,8 @@
     }
   }
 
-  // The camera tracks the whale's steady westward journey. Retain some of its
-  // movement in the frame as it rises, dives and changes its distance.
+  // Follow the whale in its original artwork coordinates. The scene transform
+  // mirrors the whole school, its course and its material-space currents together.
   function voyageAge(t) {
     const age=Math.max(0,t-window.WishPostModel.IMPACT);
     return age-1.4*(1-Math.exp(-age/1.4));
@@ -225,7 +225,7 @@
     ctx.clearRect(0,0,w,h);
     const scale=Math.min(w/747,h/458);
     if(!scale) return;
-    ctx.save(); ctx.translate(w/2,h/2); ctx.scale(scale,scale);
+    ctx.save(); ctx.translate(w/2,h/2); ctx.scale(-scale,scale);
     const schoolOpacity=smooth((t-window.WishPostModel.IMPACT)/2);
     paintFish(ctx,t,false,schoolOpacity);
     ctx.save(); followTrack(ctx,t);
@@ -357,7 +357,7 @@
     }
   }
   let elapsed=0,previous=null,request=0,ready=false,resizeRequest=0;
-  function paint(t) { paintSky(t); ocean?.render(t); paintWhale(t); highlightCode(t); }
+  function paint(t) { paintSky(t); paintWhale(t); ocean?.render(t,motion.matches); highlightCode(t); }
   function frame(now) {
     request=0;
     if(previous!==null && now-previous<1000/32) { request=requestAnimationFrame(frame); return; }
