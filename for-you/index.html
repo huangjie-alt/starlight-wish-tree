@@ -16,14 +16,14 @@
       <aside class="code-display" aria-label="动画执行的代码">
         <div class="code-title"><span class="ink">whale.js</span></div>
         <ol>
-          <li><code>aurora.flow();</code></li>
-          <li><code>stars.drift();</code></li>
-          <li><code>whale.gather();</code></li>
-          <li><code>whale.swim();</code></li>
+          <li><code>sea.rings(16);</code></li>
+          <li><code>whale.riseFrom(dust);</code></li>
+          <li><code>meteor.light(whale.eye);</code></li>
+          <li><code>school.follow(whale);</code></li>
           <li><code>letter.write();</code></li>
         </ol>
       </aside>
-      <div class="whale" role="img" aria-label="极光下，蓝白星尘组成的鲸上下摆尾，小鱼群绕着它游动">
+      <div class="whale" role="img" aria-label="蓝白星尘从光环中汇成一头鲸，流星点亮鲸眼，鲸带着鱼群游过极光下的星海">
         <img id="whale-picture" src="./starlit-whale.webp" width="1918" height="820" alt="" fetchpriority="high">
         <canvas id="swimmer" aria-hidden="true"></canvas>
       </div>
@@ -41,6 +41,9 @@
     </div>
   </main>
   <script src="./flow-paths.js?v=3"></script>
-  <script src="./whale.js?v=4"></script>
+  <script src="../post-model.js"></script>
+  <script src="./whale-entrance.js?v=5"></script>
+  <script src="./whale-grains.js?v=5"></script>
+  <script src="./whale.js?v=5"></script>
 </body>
 </html>
