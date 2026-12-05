@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="写下祝福，看粉紫星尘汇聚成圣诞树。" />
     <title>写给你的星光圣诞树</title>
-    <link rel="stylesheet" href="./style.css?v=gift-cards" />
+    <link rel="stylesheet" href="./style.css?v=gift-qr" />
   </head>
   <body>
     <main class="screen" aria-label="星光圣诞树">
@@ -31,7 +31,7 @@
           <p class="wish-caption" id="wishCaption" hidden></p>
           <p class="message-panel__sign" id="messageSign">愿星光照亮这个冬天 ✦</p>
         </aside>
-        <button class="finish-button" id="finishButton" type="button" hidden>完成 · 生成链接</button>
+        <button class="finish-button" id="finishButton" type="button" hidden>完成 · 分享祝福</button>
       </div>
       <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
         <div class="welcome__glow" aria-hidden="true"></div>
@@ -55,26 +55,36 @@
       </section>
       <section class="share-panel" id="sharePanel" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
         <div class="share-panel__card">
-          <p class="eyebrow">这份星光已经写好</p>
-          <h2 id="shareTitle">把圣诞树送给 TA</h2>
-          <p>把链接发给朋友，打开就能看。也可以保存为一张能离线播放的 HTML 贺卡。</p>
-          <label for="shareLink">专属链接</label>
-          <input id="shareLink" type="text" readonly />
-          <div class="share-panel__actions">
-            <button class="secondary-button" id="closeShare" type="button">继续观看</button>
-            <button class="secondary-button" id="saveGift" type="button">保存 HTML 贺卡</button>
-            <button class="primary-button" id="copyLink" type="button">复制链接</button>
+          <div class="share-panel__body">
+            <div class="share-panel__details">
+              <h2 id="shareTitle">把圣诞树送给 TA</h2>
+              <p>朋友点开链接或扫码，就能看到你写的祝福。</p>
+              <label for="shareLink">祝福播放链接</label>
+              <input id="shareLink" type="text" readonly />
+              <button class="primary-button" id="copyLink" type="button">复制链接</button>
+            </div>
+            <div class="share-qr" id="shareQrWrap" hidden>
+              <a id="saveQr" download="圣诞树祝福二维码.png">
+                <img id="shareQrImage" width="256" height="256" alt="这份祝福的播放二维码" />
+                <span>保存二维码图片</span>
+              </a>
+            </div>
           </div>
           <p class="share-status" id="shareStatus" role="status"></p>
+          <div class="share-panel__actions">
+            <button class="secondary-button" id="saveGift" type="button">保存 HTML 贺卡</button>
+            <button class="secondary-button" id="closeShare" type="button">继续观看</button>
+          </div>
         </div>
       </section>
-      <p class="sr-only">输入祝福语后点开始，粉紫星尘会盘旋汇聚成圣诞树，祝福语逐行出现在右侧。完成后可复制分享链接。</p>
+      <p class="sr-only">输入祝福语后点开始，粉紫星尘会盘旋汇聚成圣诞树，祝福语逐行出现在右侧。完成后可复制播放链接或保存二维码。</p>
     </main>
     <script src="./post-model.js?v=post1"></script>
     <script src="./particle-scene.js?v=post1"></script>
     <script src="./canvas-scene.js?v=post1"></script>
     <script src="./wish-links.js?v=gift-cards"></script>
     <script src="./gift-file.js?v=gift-cards"></script>
-    <script src="./app.js?v=gift-cards"></script>
+    <script src="./gift-qr.js?v=gift-qr"></script>
+    <script src="./app.js?v=gift-qr"></script>
   </body>
 </html>

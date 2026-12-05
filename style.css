@@ -63,14 +63,21 @@ h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.18; letter-spa
 .finish-button:hover { background: rgba(98,35,67,.85); }
 .share-panel { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding: 20px; background: rgba(0,0,0,.78); backdrop-filter: blur(8px); }
 .welcome__content, .share-panel__card { flex: none; margin-block: auto; }
-.share-panel__card { width: min(100%, 520px); padding: clamp(28px, 5vw, 44px); border: 1px solid rgba(255,192,223,.26); border-radius: 24px; background: linear-gradient(145deg, #301626, #100911); box-shadow: 0 34px 90px rgba(0,0,0,.58), 0 0 54px rgba(255,111,181,.1); color: #fff1f7; }
+.share-panel__card { width: min(100%, 720px); padding: clamp(20px, 4vw, 36px); border: 1px solid rgba(255,192,223,.26); border-radius: 24px; background: linear-gradient(145deg, #301626, #100911); box-shadow: 0 34px 90px rgba(0,0,0,.58), 0 0 54px rgba(255,111,181,.1); color: #fff1f7; }
+.share-panel__body { display: flex; align-items: center; gap: clamp(20px, 3vw, 36px); }
+.share-panel__details { flex: 1; min-width: 0; }
+.share-panel__details .primary-button { margin-top: 12px; }
+.share-qr { flex: 0 1 256px; }
+.share-qr a { display: grid; justify-items: center; gap: 8px; color: inherit; font-size: 14px; text-underline-offset: 3px; }
+.share-qr img { display: block; width: min(100%, 256px); height: auto; aspect-ratio: 1; image-rendering: pixelated; background: white; }
 .share-panel h2 { margin: 0; font-size: clamp(28px, 4vw, 38px); line-height: 1.25; }
 .share-panel p:not(.eyebrow) { color: #d0b7c5; font-size: 15px; line-height: 1.7; }
-.share-panel label { margin-top: 28px; }
+.share-panel label { margin-top: 18px; }
 .share-panel input { height: 50px; padding: 0 14px; color: #ffedf6; font-size: 14px; }
-.share-panel__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.share-panel__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .share-panel__actions button { padding-inline: 18px; }
-.share-panel .share-status { min-height: 22px; margin: 14px 0 0; color: #ffd4e7; font-size: 13px; }
+.share-panel .share-status { margin: 12px 0 0; color: #ffd4e7; font-size: 13px; }
+.share-panel .share-status:empty { margin: 0; }
 .share-status a { color: inherit; padding-inline-start: .35em; text-underline-offset: .2em; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 900px) {
@@ -89,6 +96,11 @@ h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.18; letter-spa
 @media (any-pointer: coarse), (max-width: 700px) {
   .screen { width: 100%; height: 100vh; height: 100dvh; aspect-ratio: auto; }
   .share-panel input { font-size: 16px; }
+}
+@media (max-width: 590px) {
+  .share-panel__body { flex-direction: column; align-items: stretch; }
+  .share-qr { flex: none; align-self: center; width: min(100%, 256px); }
+  .share-panel__details .primary-button { width: 100%; }
 }
 @media (orientation: portrait) and (any-pointer: coarse), (orientation: portrait) and (max-width: 700px) and (hover: none) {
   /* Only the show turns. The editor and sharing dialog stay upright with the keyboard. */

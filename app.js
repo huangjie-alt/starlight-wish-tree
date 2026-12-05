@@ -166,6 +166,22 @@
   });
   finishButton.addEventListener('click', () => {
     shareLink.value = buildShareLink();
+    const qrWrap = document.getElementById('shareQrWrap');
+    if (qrWrap) {
+      qrWrap.hidden = true;
+      try {
+        const canvas = document.createElement('canvas');
+        if (window.WishQR.draw(canvas, shareLink.value)) {
+          const imageUrl = canvas.toDataURL('image/png');
+          document.getElementById('shareQrImage').src = imageUrl;
+          document.getElementById('saveQr').href = imageUrl;
+          qrWrap.hidden = false;
+        }
+      } catch {
+        // The playback link can still be copied when canvas export is unavailable.
+        qrWrap.hidden = true;
+      }
+    }
     shareStatus.textContent = '';
     sharePanel.hidden = false;
     window.WishGiftFile.prepare().catch(() => {});
