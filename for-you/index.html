@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071524">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="先把书合上一会儿，陪我看看极光吧。">
+  <title>送你一片极光</title>
+  <link rel="stylesheet" href="../style.css?v=auto2">
+  <link rel="stylesheet" href="../polar/polar.css?v=mobile-intro">
+  <link rel="stylesheet" href="../polar/title-particles.css">
+  <style>
+    .wish-line + .wish-line { margin-top: .28em; }
+    .message-panel { top: 17%; }
+    @media (max-height: 480px), (orientation: portrait) and (max-width: 700px) {
+      .wish-line + .wish-line { margin-top: .12em; }
+    }
+  </style>
+  <noscript><style>
+    .code-panel li, .message-panel :is(h1, p, .wish-line) {opacity: 1; transform: none; filter: none}
+  </style></noscript>
+</head>
+<body>
+  <main class="screen" aria-label="送你一片极光">
+    <div class="stage is-playing" id="stage">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="polar-ornaments" aria-hidden="true"><i></i><i></i><i></i></div>
+      <aside class="code-panel" aria-hidden="true">
+        <div class="code-panel__title">noel.js</div>
+        <ol class="code-panel__lines">
+          <li data-at="0"><span class="code-comment">// A little light for you</span></li>
+          <li data-at="0"><span class="code-keyword">const</span> sky = aurora();</li>
+          <li data-at="0"><span class="code-keyword">const</span> dust = sky.stardust();</li>
+          <li data-at="0">&nbsp;</li>
+          <li data-at="0.5">dust.spiral();</li>
+          <li data-at="1.7">tree.growFrom(dust);</li>
+          <li data-at="3.5">tree.tip.lightUp();</li>
+          <li data-at="4.4">write(<span class="code-string">"For You"</span>);</li>
+        </ol>
+      </aside>
+      <article class="message-panel" aria-labelledby="letter-title" data-at="4.4">
+        <h1 class="message-panel__title" id="letter-title"><span>For You</span><canvas class="title-particles" aria-hidden="true"></canvas></h1>
+        <p class="message-panel__to">写给正在努力的你</p>
+        <p class="wish-caption">
+          <span class="wish-line" data-at="6">卡在一道题上的时候，</span>
+          <span class="wish-line" data-at="7.6">先把书合上，陪我看看极光吧。</span>
+          <span class="wish-line" data-at="9.8">今天只弄懂了一小步，那也算数。</span>
+          <span class="wish-line" data-at="12.2">明天想再试，我陪你一起琢磨。</span>
+          <span class="wish-line" data-at="14.6">要是只想吐槽，我也爱听。</span>
+        </p>
+        <p class="message-panel__sign" data-at="17">你的朋友 ✦</p>
+      </article>
+    </div>
+  </main>
+  <script src="../polar/post-model.js?v=polar-fine-sprays"></script>
+  <script src="../polar/particle-scene.js?v=polar-fine-sprays"></script>
+  <script src="../polar/canvas-scene.js?v=polar-fine-sprays"></script>
+  <script>
+    (() => {
+      const stage = document.getElementById('stage');
+      const cues = [...stage.querySelectorAll('[data-at]')];
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      let next = 0;
+      let activeLine;
+      function reveal(time) {
+        while (next < cues.length && Number(cues[next].dataset.at) <= time) {
+          const cue = cues[next++];
+          cue.classList.add('is-visible');
+          if (cue.tagName === 'LI') {
+            activeLine?.classList.remove('is-active');
+            cue.classList.add('is-active');
+            activeLine = cue;
+          }
+        }
+      }
+
+      let canvas = document.getElementById('scene');
+      let scene;
+      try {
+        scene = new window.TreeParticleScene(canvas);
+      } catch {
+        // A canvas claimed by WebGL cannot then supply the 2D fallback.
+        const replacement = canvas.cloneNode(false);
+        canvas.replaceWith(replacement);
+        canvas = replacement;
+      }
+      try {
+        if (!scene?.available) scene = new window.CanvasParticleScene(canvas);
+        if (!scene.available) throw new Error('Canvas unavailable');
+        function resize() {
+          scene.resize(stage.clientWidth, stage.clientHeight, Math.min(devicePixelRatio || 1, 2));
+          if (motion.matches) scene.render(performance.now());
+        }
+        scene.start();
+        scene.setReducedMotion(motion.matches);
+        resize();
+        window.addEventListener('resize', resize);
+        if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+        let frame;
+        function draw(now) {
+          scene.render(now);
+          reveal(motion.matches ? Infinity : scene.getMetrics().time);
+          if (!motion.matches) frame = requestAnimationFrame(draw);
+        }
+        function resume() {
+          cancelAnimationFrame(frame);
+          if (!document.hidden) frame = requestAnimationFrame(draw);
+        }
+        motion.addEventListener?.('change', () => { scene.setReducedMotion(motion.matches); resume(); });
+        document.addEventListener('visibilitychange', resume);
+        resume();
+      } catch {
+        reveal(Infinity);
+      }
+    })();
+  </script>
+  <script src="../polar/title-particles.js"></script>
+</body>
+</html>
