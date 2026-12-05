@@ -12,7 +12,9 @@
   const VORTEX = 0.45;
   const VORTEX_DURATION = 1.75;
   const TAU = 2 * Math.PI;
-  const CURRENT_SEED_COUNT = 400000;
+  const CANOPY_SEED_COUNT = 400000;
+  const SIDE_SHOOT_SEED_COUNT = 80000;
+  const CURRENT_SEED_COUNT = CANOPY_SEED_COUNT + SIDE_SHOOT_SEED_COUNT;
   // Ten nearby filaments of each sampled current. The first is its original
   // centerline. Different radial, vertical and onset offsets keep them apart.
   const CURRENT_VARIANTS = Object.freeze(Array.from({length: 10}, (_, i) => {
@@ -68,7 +70,7 @@
       }
     }
 
-    return function sampleBough() {
+    return function sampleBough(interleaved = false) {
       const branch = branches[Math.floor(random() * branches.length)];
       let distance = random();
       let fan = 0;
@@ -76,10 +78,13 @@
       let needleTip = 0;
       // The central stem carries ten paired side shoots. Each side shoot carries
       // smaller, paired needles; all three scales meet at exactly the same attachment point.
-      if (random() > .12) {
-        const joint = .075 + Math.floor(random() * 10) * .10;
+      if (interleaved || random() > .12) {
+        // A second rank attaches halfway between the first rank's joints.
+        // Its shorter, wider sprays fill the sides while keeping the bough tip clear.
+        const joint = (interleaved ? .025 : .075) + Math.floor(random() * 10) * .10;
         const side = random() < .5 ? -1 : 1;
-        const length = Math.min(1 - joint, .29 * (1 - joint) + .055);
+        const reach = interleaved ? .24 : .29;
+        const length = Math.min(1 - joint, reach * (1 - joint) + .055);
         const taper = Math.sqrt(1 - joint);
         let along = random();
         if (random() > .23) {
@@ -93,8 +98,9 @@
             (sideOfShoot > 0 ? 1 : -.68);
         }
         distance = joint + length * along;
-        fan += side * branch.width * .53 * taper * along;
+        fan += side * branch.width * (interleaved ? .66 : .53) * taper * along;
         lift += branch.drop * taper * (.24 * Math.sin(Math.PI * along) + .19 * side * along);
+        if (interleaved) lift -= .14 * branch.drop * taper * along;
       }
       const h = Math.max(.01, Math.min(.995, branch.root -
         branch.drop * (.30 * distance + .70 * distance ** 2) + lift + (random() - .5) * .0022));
@@ -157,10 +163,22 @@
       return {phase, winding: 8.5 + 2.2 * Math.cos(phase * 3)};
     });
     const sampleBough = makeBoughSampler(seed);
+    function writeCurrent(row, h, angle, radius, size, color) {
+      const offset = row * CURRENT_STRIDE;
+      currents[offset] = profile(h) * radius;
+      currents[offset + 1] = angle;
+      currents[offset + 2] = h * HEIGHT;
+      currents[offset + 3] = size;
+      currents[offset + 4] = color[0] / 255;
+      currents[offset + 5] = color[1] / 255;
+      currents[offset + 6] = color[2] / 255;
+      currents[offset + 7] = VORTEX + between(0, .7);
+      currents[offset + 8] = VORTEX_DURATION * between(.85, 1.2);
+    }
     let sceneryState;
     let coreCount = 0;
-    let leakSeedStart = CURRENT_SEED_COUNT;
-    for (let i = 0; i < CURRENT_SEED_COUNT; ++i) {
+    let leakSeedStart = CANOPY_SEED_COUNT;
+    for (let i = 0; i < CANOPY_SEED_COUNT; ++i) {
       let h = 1 - (1 - random()) ** 0.64;
       const {phase, winding} = streams[i % streams.length];
       let angle = phase + h * winding + .45 * Math.sin(8 * h + phase) + between(-.095, .095);
@@ -172,20 +190,15 @@
       const bough = i % 5 === 0 ? sampleBough() : null;
       if (bough) ({h, angle, radius} = bough);
       const row = bough ? --leakSeedStart : coreCount++;
-      const offset = row * CURRENT_STRIDE;
-      currents[offset] = profile(h) * radius;
-      currents[offset + 1] = angle;
-      currents[offset + 2] = h * HEIGHT;
-      currents[offset + 3] = pick(sizes);
+      const size = pick(sizes);
       const dustColor = shade(current, dustWeights);
-      const color = bough ? bough.color : dustColor;
-      currents[offset + 4] = color[0] / 255;
-      currents[offset + 5] = color[1] / 255;
-      currents[offset + 6] = color[2] / 255;
-      currents[offset + 7] = VORTEX + between(0, .7);
-      currents[offset + 8] = VORTEX_DURATION * between(.85, 1.2);
+      writeCurrent(row, h, angle, radius, size, bough ? bough.color : dustColor);
       // Continue generating the scenery from its original 40k-edition seed.
       if (i === 39999) sceneryState = state;
+    }
+    for (let row = CANOPY_SEED_COUNT; row < CURRENT_SEED_COUNT; ++row) {
+      const {h, angle, radius, color} = sampleBough(true);
+      writeCurrent(row, h, angle, radius, pick(sizes), color);
     }
     state = sceneryState;
     const floorRadius = RADIUS * 3.6;

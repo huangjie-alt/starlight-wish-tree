@@ -21,7 +21,7 @@
     turnSin[step] = Math.sin(-2 * remaining);
   }
 
-  // Projecting four million overlapping dots in JS stalls mobile browsers.
+  // Projecting millions of overlapping dots in JS stalls mobile browsers.
   // Bin their 3D resting positions once. Boughs and interior currents can
   // occupy the same cell, but need separate samples for their different motion.
   function prepareCurrents(seeds, leakSeedStart) {
