@@ -18,7 +18,8 @@
   }
   const sky = layer('stars'), sea = layer('swimmer');
   if (!sky.ctx || !sea.ctx || typeof WHALE_ROUTES === 'undefined' ||
-      typeof WhaleGrains==='undefined' || typeof WhaleEntrance==='undefined' || !window.WishPostModel) return;
+      typeof WhaleGrains==='undefined' || typeof WhaleEntrance==='undefined' ||
+      typeof WhaleCurrents==='undefined' || !window.WishPostModel) return;
   const entrance=new WhaleEntrance(window.WishPostModel);
   function fit(l) {
     const rect = l.canvas.getBoundingClientRect();
@@ -84,8 +85,6 @@
     return {kind,points,last:points.length/2-1,length,speed:(kind===2?15:8)*(0.8+random()*.75),phase:random()};
   });
   const palette = ['#31549b','#507aba','#8cb9fa','#bcdcff','#e0f3ff','#fffcf2'];
-  // Travelling groups of points describe long, legible currents across the flank.
-  const ribbons = paths.filter(r=>r.kind===2 && r.length>210).filter((_,i)=>i%3===1);
   const lanes = palette.map(()=>[]), dust = palette.map(()=>[]);
   paths.forEach(route=>{
     const n = Math.ceil(route.length*(route.kind===2 ? .55 : .87));
@@ -97,6 +96,7 @@
     }
   });
   const fineGrains=new WhaleGrains(paths);
+  const currents=new WhaleCurrents();
   // The fine surface stars and the larger moving lights have different jobs.
   // Preserve contrast in the throat grooves and in the narrow gap around the near fin.
   let skin=null, eyeDetail=null;
@@ -162,7 +162,7 @@
       if(!reveal) continue;
       const slope=(bend(x+5,95)-bend(x,95))/5;
       ctx.save();
-      ctx.globalAlpha=reveal;
+      ctx.globalAlpha=.86*reveal;
       ctx.transform(1,slope,0,thickness[x],x,displacement[x]);
       const width=Math.min(5.20,640-x);
       ctx.drawImage(skin,x*2,0,width*2,548,0,0,width,274);
@@ -279,30 +279,8 @@
         ctx.fillRect(x,y,size,size);
       }
     }
-    // Luminous packets carry the eye along selected streamlines after assembly.
+    currents.render(ctx,t,displacement,thickness,entrance,ice);
     ctx.globalCompositeOperation='lighter';
-    ctx.fillStyle='#9cdfff';
-    for(let i=0;i<ribbons.length;i++) {
-      const r=ribbons[i];
-      for(let cluster=0;cluster<2;cluster++) {
-        const front=fract(.132*i+.51*cluster+t*(40+i%4*2)/r.length);
-        let lastX=0,lastY=0;
-        for(let bead=0;bead<23;bead++) {
-          const u=front-bead*(1.65+i%3*.14)/r.length;
-          if(u<=0) break;
-          const v=u*r.last,k=Math.floor(v)*2,f=v%1;
-          const x=r.points[k]+(r.points[k+2]-r.points[k])*f;
-          const y=r.points[k+1]+(r.points[k+3]-r.points[k+1])*f+bend(x,r.points[k+1]);
-          ctx.globalAlpha=smooth((t-2.55)/.8)*(1-bead/23)*smooth(u*22)*smooth((1-u)*22);
-          if(bead>0 && bead<11) {
-            ctx.strokeStyle='#84d9ff'; ctx.lineWidth=1.45-bead*.07;
-            ctx.beginPath(); ctx.moveTo(lastX,lastY); ctx.lineTo(x,y); ctx.stroke();
-          } else ctx.fillRect(x,y,1.8-bead*.024,1.15);
-          if(bead===0) ctx.drawImage(ice,x-5,y-5,10,10);
-          lastX=x; lastY=y;
-        }
-      }
-    }
     // Keep one catchlight on the eye. Trace its socket if the detailed art is unavailable.
     const eyeX=201, eyeY=126+bend(201,126);
     if(eyeDetail) {
@@ -342,7 +320,7 @@
       const pulse=.5+.5*Math.cos(t*1.8+g.phase);
       const x=g.x+.35*Math.sin(t+g.phase),y=g.y+bend(x,g.y);
       const r=g.size*(.58+.67*pulse);
-      ctx.globalAlpha=formation*(.32+.62*pulse);
+      ctx.globalAlpha=formation*(.28+.49*pulse);
       if(g.type===0) {
         ctx.fillRect(x-r*2.3,y-.32,r*4.6,.64);
         ctx.fillRect(x-.34,y-r*2.8,.68,r*5.6);
@@ -405,10 +383,16 @@
     if(ready) return;
     function loadDetails() {
       try { if(picture.naturalWidth) sampleDetails(); } catch { /* Contours also work on their own. */ }
+      const hosts=paths.reduce((n,r)=>n+r.population,0)+dust.reduce((n,d)=>n+d.length,0)+jewels.length;
+      const previousBodyCount=hosts*WhaleGrains.multiplier;
+      currents.setPopulation(previousBodyCount*9);
       if(ready && motion.matches) paint(22);
     }
     if(picture.complete) loadDetails();
-    else picture.addEventListener('load',loadDetails,{once:true});
+    else {
+      picture.addEventListener('load',loadDetails,{once:true});
+      picture.addEventListener('error',loadDetails,{once:true});
+    }
     resize(); ready=true;
     main.classList.add('swimming');
     paint(motion.matches?22:0);
