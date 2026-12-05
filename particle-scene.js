@@ -168,8 +168,12 @@
       );
       gl_Position = vec4(pixel/uViewport*2.0-1.0, 0.0, 1.0);
       gl_Position.y = -gl_Position.y;
+      float pixelSize = size*uDpr*perspective;
+      if (kind > 3.5 && kind < 4.5) {
+        pixelSize = max(2.25*uDpr, pixelSize*1.18);
+      }
       gl_PointSize = clamp(
-        size*uDpr*perspective*(uPass > .5 ? 2.75 : 1.0),
+        pixelSize*(uPass > .5 ? 2.75 : 1.0),
         1.0, 52.0
       );
       vColor = vec4(aColor.rgb, alpha*(.77+pulse*.23));
@@ -189,8 +193,9 @@
       vec2 q = gl_PointCoord*2.0-1.0;
       float radius = dot(q,q);
       if (radius > 1.0) discard;
-      float core = exp(-radius*26.0);
-      float bloom = exp(-radius*5.8);
+      float tree = step(3.5, vKind)*(1.0-step(4.5, vKind));
+      float core = exp(-radius*mix(26.0, 6.0, tree));
+      float bloom = exp(-radius*mix(5.8, 3.0, tree));
       float rays = exp(-abs(q.x)*29.0)*exp(-abs(q.y)*1.55)
                  + exp(-abs(q.y)*29.0)*exp(-abs(q.x)*1.55);
       float flare = rays*vSpark*.19;
@@ -202,9 +207,9 @@
       if (vKind > 1.5 && vKind < 2.5) strength *= 1.55;
       if (vKind > 2.5 && vKind < 3.5) strength += rays*.22;
       if (vKind > 3.5 && vKind < 4.5)
-        strength *= uPass > .5 ? .39 : .47;
+        strength *= uPass > .5 ? .58 : .66;
       if (vKind > 4.5 && vKind < 5.5)
-        strength *= uPass > .5 ? .85 : .94;
+        strength *= uPass > .5 ? .72 : .79;
       if (vKind > 5.5 && vKind < 6.5)
         strength *= uPass > .5 ? .87 : 1.05;
       if (vKind > 7.5)
@@ -319,7 +324,7 @@
     // Seven layered skirts. Separate branch tendrils keep the cone airy.
     const tiers = 7;
     const branches = compact ? 12 : 18;
-    const leavesPerBranch = compact ? 86 : 155;
+    const leavesPerBranch = compact ? 100 : 175;
     for (let tier = 0; tier < tiers; tier++) {
       const y0 = -1.75 + tier*.50;
       const radius = 1.77*Math.pow(1-tier/7.3, .88);
@@ -335,12 +340,12 @@
             +between(-.070,.070);
           const rim = along > .78;
           const color = along < .35
-            ? pearl(between(.20,.40))
+            ? pearl(between(.30,.58))
             : rim
-              ? pink(between(.25,.49))
+              ? pink(between(.40,.67))
               : rand() < .37
-                ? pearl(between(.17,.36))
-                : pink(between(.16,.39));
+                ? pearl(between(.26,.48))
+                : pink(between(.28,.53));
           addTree([Math.cos(angle)*r,y,Math.sin(angle)*r],
             color, rim && rand()<.18
               ? between(3.1,6.4) : between(1.6,3.5));
@@ -349,7 +354,7 @@
     }
 
     // Denser near-white core remains pointillist, with gaps between tiers.
-    for (let i=0, n=compact ? 4800 : 12600; i<n; i++) {
+    for (let i=0, n=compact ? 5500 : 14600; i<n; i++) {
       const tier = Math.floor(rand()*tiers);
       const radius = 1.60*Math.pow(1-tier/7.3,.88);
       const radial = Math.pow(rand(),1.50)*radius;
@@ -357,14 +362,14 @@
       const y = -1.75+tier*.50+
         (.65-tier*.024)*(1-radial/radius)+between(-.075,.075);
       addTree([Math.cos(a)*radial,y,Math.sin(a)*radial],
-        rand()<.76 ? pearl(between(.15,.35))
-                   : pink(between(.16,.34)),
+        rand()<.76 ? pearl(between(.22,.43))
+                   : pink(between(.22,.39)),
         between(1.4,3.0));
     }
 
     // Pink-edged scalloped branch rims glow without becoming continuous mesh.
     for (let tier=0; tier<tiers; tier++) {
-      const n=compact ? 250 : 640;
+      const n=compact ? 310 : 760;
       const radius=1.77*Math.pow(1-tier/7.3,.88);
       const y0=-1.75+tier*.50;
       for (let i=0; i<n; i++) {
@@ -374,8 +379,8 @@
         const y=y0+.068*Math.cos(a*branches-tier*1.5)
           +between(-.046,.05);
         addTree([Math.cos(a)*r,y,Math.sin(a)*r],
-          rand()<.16 ? pearl(between(.27,.52))
-                     : pink(between(.25,.50)),
+          rand()<.16 ? pearl(between(.39,.68))
+                     : pink(between(.39,.67)),
           between(2.0,4.9),a);
       }
     }

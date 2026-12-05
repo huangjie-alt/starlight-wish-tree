@@ -62,7 +62,8 @@
     const addTree = (x, y, z, core, edge) => {
       const hue = rand();
       const tint = core ? (hue < .7 ? 4 : 5) :
-        edge ? (hue < .45 ? 0 : hue < .8 ? 1 : 2) :
+        edge ? (hue < .22 ? 0 : hue < .50 ? 1 : hue < .78 ? 2 :
+          hue < .94 ? 3 : 4) :
           (hue < .23 ? 1 : hue < .58 ? 2 : hue < .85 ? 3 : 4);
       const a = range(0, TAU);
       const r = Math.sqrt(rand()) * 1.84;
@@ -70,12 +71,12 @@
         sx: Math.cos(a) * r, sz: Math.sin(a) * r,
         tint, core, edge, seed: rand(), phase: range(0, TAU),
         size: core ? range(.65, 1.55) : edge ? range(.85, 2.1) : range(.65, 1.65),
-        flare: rand() < (edge ? .035 : .008) });
+        flare: rand() < (edge ? .045 : .012) });
     };
 
     // Seven porous, scalloped skirts; the inner flecks are denser and nearly white.
     const branches = compact ? 12 : 18;
-    const leaves = compact ? 18 : 31;
+    const leaves = compact ? 24 : 40;
     for (let tier = 0; tier < 7; tier++) {
       const y0 = -1.59 + tier * .51;
       const outer = 1.56 * Math.pow(1 - tier / 7.35, .88);
@@ -94,13 +95,13 @@
           }
         }
       }
-      for (let i = 0, n = compact ? 85 : 175; i < n; i++) {
+      for (let i = 0, n = compact ? 120 : 230; i < n; i++) {
         const a = range(0, TAU), r = outer * range(.84, 1.04);
         addTree(Math.cos(a) * r, y0 + range(-.07, .09),
           Math.sin(a) * r, false, true);
       }
     }
-    for (let i = 0, n = compact ? 760 : 2100; i < n; i++) {
+    for (let i = 0, n = compact ? 2000 : 5200; i < n; i++) {
       const tier = Math.floor(rand() * 7);
       const outer = 1.56 * Math.pow(1 - tier / 7.35, .88);
       const a = range(0, TAU), r = outer * Math.sqrt(rand()) * .64;
@@ -371,6 +372,30 @@
       ctx.globalAlpha = 1;
     }
 
+    drawTreeHaze(t) {
+      if (t < 4.45) return;
+      const ctx = this.ctx;
+      for (let tier = 0; tier < 7; tier++) {
+        const y = -1.59 + tier * .51 + .13;
+        const outer = 1.56 * Math.pow(1 - tier / 7.35, .88);
+        const grown = ease(4.45 + tier * .43, 5.5 + tier * .43, t);
+        if (grown <= 0) continue;
+        const q = this.projectInto(0, y, 0, {});
+        const radius = outer * this.scale * 1.1;
+        ctx.save();
+        ctx.globalAlpha = grown * .17;
+        ctx.translate(q.x, q.y);
+        ctx.scale(1, .34);
+        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+        glow.addColorStop(0, 'rgba(255,228,243,.16)');
+        glow.addColorStop(.62, 'rgba(255,132,196,.09)');
+        glow.addColorStop(1, 'rgba(255,111,181,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(0, 0, radius, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+    }
+
     drawTree(t) {
       for (const p of this.parts.tree) {
         const at = 4.44 + p.h * 2.75 + p.seed * .56;
@@ -385,8 +410,8 @@
         const sparkle = Math.pow(Math.max(0,
           Math.sin(t * (1.15 + p.seed) + p.phase)), 16);
         const breathe = .86 + .08 * Math.sin(t * .85 + p.phase);
-        const alpha = grow * (p.core ? .40 : p.edge ? .34 : .30) *
-          (breathe + sparkle * .55);
+        const alpha = grow * (p.core ? .62 : p.edge ? .48 : .43) *
+          (breathe + sparkle * .62);
         this.dot(q.x, q.y, p.size * q.scale, p.tint, alpha,
           p.flare && sparkle > .20);
       }
@@ -469,6 +494,7 @@
       ctx.globalCompositeOperation = 'lighter';
       this.drawOpeningLine(this.time);
       this.drawDisc(this.time);
+      this.drawTreeHaze(this.time);
       this.drawTree(this.time);
       this.drawRibbon(this.time);
       this.drawGift(this.time);
