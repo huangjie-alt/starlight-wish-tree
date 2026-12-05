@@ -1,12 +1,12 @@
-/* A realtime particle scene for the Christmas wish page. All positions are
-   generated once; the GPU performs the formation, sparkle and slow turn. */
+/* A realtime cosmic Christmas tree. The GPU animates drifting dust, light
+   rivers, layered branches, pearls, star ignition and a soft water mirror. */
 (() => {
   'use strict';
 
   const TAU = Math.PI * 2;
   const STRIDE = 14;
   const CAMERA = 7.5;
-  const PITCH = 0.145;
+  const PITCH = 0.095;
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const smooth = (a, b, x) => {
     const t = clamp((x - a) / (b - a));
@@ -38,7 +38,6 @@
     varying mediump float vKind;
     varying mediump float vSpark;
 
-    float rand(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
     float ease(float a, float b, float x) {
       float t = clamp((x-a)/(b-a), 0.0, 1.0);
       return t*t*(3.0-2.0*t);
@@ -47,96 +46,129 @@
     void main() {
       float kind = aMeta.z;
       float seed = aMeta.w;
-      float pulse = 0.83 + 0.17*sin(uTime*(1.4 + seed*2.0) + aMeta.y);
-      float sparkle = pow(max(0.0, sin(uTime*(1.9 + seed*3.0) + aMeta.y*2.7)), 15.0);
+      float phase = aMeta.y;
+      float time = uTime;
+      float pulse = 0.84 + 0.16*sin(time*(1.35+seed*1.9)+phase);
+      float sparkle = pow(max(0.0, sin(time*(1.8+seed*2.4)+phase*2.2)), 15.0);
       vec3 p = aFinal;
       float alpha = aColor.a;
-      float pointSize = aMeta.x;
+      float size = aMeta.x;
+      const float PI = 3.14159265;
 
       if (kind < 0.5) {
-        // Pinpoint stars stay neutral white outside the northern lights.
-        float depth = 0.62 + seed*0.38;
-        gl_Position = vec4(p.xy, 0.0, 1.0);
-        gl_PointSize = pointSize*uDpr*(uPass > 0.5 ? 2.3 : 1.0);
-        vColor = vec4(aColor.rgb, alpha*(0.68 + pulse*0.32)*depth);
+        // Distant pinpoints drift almost imperceptibly behind the scene.
+        vec2 star = p.xy + vec2(sin(time*0.11+phase), cos(time*0.09+phase))*0.002;
+        gl_Position = vec4(star, 0.0, 1.0);
+        gl_PointSize = max(1.0, size*uDpr*(uPass > 0.5 ? 2.2 : 1.0));
+        vColor = vec4(aColor.rgb, alpha*(0.74+pulse*0.26));
         vKind = kind;
         vSpark = sparkle;
         return;
       }
 
       if (kind < 1.5) {
-        // Seven skirts of branches grow from the galaxy, bottom to top.
-        float height = clamp((p.y+1.88)/3.94, 0.0, 1.0);
-        float begin = 4.0 + height*3.55 + seed*0.28;
-        float reveal = ease(begin, begin+1.16, uTime);
-        vec3 sprout = vec3(p.x*0.15, -2.01+height*2.0, p.z*0.15);
-        p = mix(sprout, p, reveal);
-        alpha *= reveal*(0.76 + sparkle*0.30);
-        pointSize *= 1.0 + sparkle*0.24;
+        // The same dust first swims in a vortex, then settles in seven skirts.
+        float height = clamp((aFinal.y+1.85)/3.93, 0.0, 1.0);
+        float gather = ease(1.18+seed*0.55, 4.12+seed*0.64, time);
+        float grow = ease(3.76+height*2.73+seed*0.23,
+                          5.67+height*2.73+seed*0.23, time);
+        vec3 wander = aStart + vec3(sin(time*0.48+phase)*0.10,
+                                      cos(time*0.36+phase)*0.07,
+                                      sin(time*0.39+phase)*0.10);
+        float riverAngle = phase + height*21.0 + time*1.4;
+        float riverRadius = mix(length(aStart.xz), 0.56+height*0.39, gather);
+        vec3 river = vec3(cos(riverAngle)*riverRadius,
+                          mix(wander.y, -1.8+height*3.87, gather),
+                          sin(riverAngle)*riverRadius);
+        p = mix(wander, river, gather);
+        p = mix(p, aFinal, grow);
+        float swell = ease(5.45+height*2.7, 5.9+height*2.7, time)
+                    *(1.0-ease(6.15+height*2.7, 7.0+height*2.7, time));
+        p.xz *= 1.0 + swell*0.085;
+        alpha *= (0.055+0.36*gather+0.59*grow)*(0.77+pulse*0.23);
+        size *= 1.0 + sparkle*0.30;
       } else if (kind < 2.5) {
-        // Bright scalloped rims and pearl spirals follow the growing boughs.
-        float height = clamp((p.y+1.88)/3.94, 0.0, 1.0);
-        float begin = 4.32 + height*3.65 + seed*0.22;
-        float reveal = ease(begin, begin+1.22, uTime);
-        vec3 sprout = vec3(p.x*0.24, -2.02+height*2.15, p.z*0.24);
-        p = mix(sprout, p, reveal);
-        alpha *= reveal*(0.82 + sparkle*0.30);
-        pointSize *= 1.0 + sparkle*0.43;
-      } else if (kind < 3.5) {
-        // A little rose galaxy erupts from the gift after the fountain gathers.
-        float launch = 0.55 + seed*0.9;
-        float rise = ease(launch, launch+1.85, uTime);
-        float burst = ease(2.8+seed*0.32, 4.35+seed*0.32, uTime);
-        float angle = aMeta.y + rise*13.5 + uTime*2.6;
-        vec3 fountain = vec3(cos(angle)*(0.035+rise*0.18),
-                             -2.04+rise*2.86,
-                             sin(angle)*(0.035+rise*0.18));
-        p = mix(fountain, p, burst);
-        float discTurn = uTime*0.16*burst;
-        p.xz = mat2(cos(discTurn), sin(discTurn),
-                    -sin(discTurn), cos(discTurn))*p.xz;
-        alpha *= ease(launch, launch+0.25, uTime)*(0.64+burst*0.36);
-        pointSize *= 1.0 + sparkle*0.24;
-      } else if (kind < 4.5) {
-        // The fast pink fountain spirals upward from the opened gift.
-        float launch = 0.58 + seed*1.10;
-        float rise = ease(launch, launch+1.62, uTime);
-        float angle = aMeta.y + rise*17.0 + uTime*7.8;
-        float radius = 0.035 + rise*0.30;
+        // Many fine cyan and gold light rivers climb the conical path.
+        float appearing = ease(1.25+seed*0.28, 1.8+seed*0.30, time);
+        float fading = 1.0-ease(6.15+seed*0.34, 7.75+seed*0.34, time);
+        float travel = fract(aFinal.x + max(0.0, time-1.2)*(0.28+seed*0.12));
+        float angle = phase + travel*25.5 + time*0.65;
+        float radius = mix(3.62, 0.17, travel) + aFinal.y;
         p = vec3(cos(angle)*radius,
-                 -2.04+rise*3.30,
+                 mix(-1.58, 2.08, travel)+aFinal.z,
                  sin(angle)*radius);
-        alpha *= ease(launch, launch+0.18, uTime)
-                 *(1.0-ease(2.85+seed*0.45, 3.95+seed*0.45, uTime));
-        pointSize *= 1.0 + sparkle*0.28;
+        alpha *= appearing*fading*(0.62+0.38*sin(travel*PI));
+        size *= 1.0 + sparkle*0.32;
+      } else if (kind < 3.5) {
+        // Pearl ornaments and broken gold chains condense on the branches.
+        float arrive = ease(7.75+seed*0.40, 9.05+seed*0.40, time);
+        p = mix(aStart, aFinal, arrive);
+        alpha *= arrive*(0.79+pulse*0.21);
+        size *= 1.0 + sparkle*0.55;
+      } else if (kind < 4.5) {
+        // The five-point topper ignites when the beam strikes.
+        float ignite = ease(9.28+seed*0.12, 9.72+seed*0.10, time);
+        float flash = 1.0-ease(9.72, 10.55, time);
+        alpha *= ignite*(1.0+flash*0.50);
+        size *= 1.0+sparkle*0.62+flash*0.30;
       } else if (kind < 5.5) {
-        // A compact star-like glint replaces the former heart topper.
-        alpha *= ease(7.5 + seed*0.25, 9.1 + seed*0.25, uTime);
-        pointSize *= 1.0 + sparkle*0.48;
+        // A falling soft shaft of light is brief; its glow lingers faintly.
+        float beam = ease(8.97+seed*0.20, 9.32+seed*0.20, time)
+                   *(1.0-0.88*ease(9.78, 10.85, time));
+        p.y += (1.0-ease(9.05, 9.60, time))*0.85;
+        alpha *= beam;
+      } else if (kind < 6.5) {
+        // Expanding shock ring and tiny radial sparks.
+        float burst = ease(9.55, 10.35+seed*0.20, time);
+        float angle = phase;
+        float radius = (0.10+burst*(0.72+seed*0.75));
+        p = vec3(cos(angle)*radius,
+                 2.12+sin(angle)*radius,
+                 aFinal.z);
+        alpha *= sin(burst*PI)*(1.0-burst*0.35);
+        size *= 1.0+sparkle*0.25;
+      } else if (kind < 7.5) {
+        // Delayed, softer mirror particles below the 79% waterline.
+        float height = clamp((aFinal.y+1.85)/3.93, 0.0, 1.0);
+        float reveal = ease(4.15+height*2.77+seed*0.25,
+                            6.45+height*2.77+seed*0.25, time);
+        p = aFinal;
+        alpha *= reveal*(0.42+pulse*0.18);
+        size *= 1.65;
+      } else if (kind < 8.5) {
+        // Free dust never settles; it keeps the void breathing.
+        p += vec3(sin(time*0.25+phase)*0.07,
+                  cos(time*0.19+phase)*0.055,
+                  sin(time*0.21+phase)*0.065);
+        alpha *= 0.5+0.5*ease(0.1, 1.1, time);
       } else {
-        // Fine flecks rise between the layered skirts.
-        float height = clamp((p.y+1.88)/3.94, 0.0, 1.0);
-        float reveal = ease(4.2+height*3.6+seed*0.3,
-                            5.4+height*3.6+seed*0.3, uTime);
-        p = mix(vec3(p.x*0.14, -2.0+height*1.9, p.z*0.14), p, reveal);
-        alpha *= reveal*(0.70 + pulse*0.30);
+        // Minute glints close to the water plane.
+        p.x += sin(time*0.7+phase)*0.025;
+        alpha *= ease(6.1, 8.8, time)*(0.60+sparkle*0.40);
       }
 
       float cs = cos(uRotation);
       float sn = sin(uRotation);
       vec3 turned = vec3(p.x*cs-p.z*sn, p.y, p.x*sn+p.z*cs);
-      if (kind > 4.5 && kind < 5.5) turned = p;
-      float pitchC = cos(0.145);
-      float pitchS = sin(0.145);
+      if (kind > 3.5 && kind < 6.5) turned = p;
+      float pitchC = cos(0.095);
+      float pitchS = sin(0.095);
       float viewY = turned.y*pitchC-turned.z*pitchS;
       float viewZ = turned.y*pitchS+turned.z*pitchC;
-      float perspective = 7.5 / max(1.5, 7.5-viewZ);
-      vec2 pixel = vec2(uViewport.x*0.5 + turned.x*uScale*perspective,
-                        uViewport.y*0.525 - viewY*uScale*perspective);
+      float perspective = 7.5/max(1.5, 7.5-viewZ);
+      float push = mix(0.79, 1.0, ease(0.0, 10.0, time));
+      vec2 pixel = vec2(uViewport.x*0.5+turned.x*uScale*perspective*push,
+                        uViewport.y*0.56-viewY*uScale*perspective*push);
+      if (kind > 6.5 && kind < 7.5) {
+        float waterline = uViewport.y*0.79;
+        pixel.y = waterline+(waterline-pixel.y)*0.40;
+        pixel.x += sin(pixel.y*0.09+time*0.90+phase)*2.2;
+        alpha *= 1.0-0.52*clamp((pixel.y-waterline)/(uViewport.y*0.22), 0.0, 1.0);
+      }
       gl_Position = vec4(pixel/uViewport*2.0-1.0, 0.0, 1.0);
       gl_Position.y = -gl_Position.y;
-      gl_PointSize = clamp(pointSize*uDpr*perspective*(uPass > 0.5 ? 2.8 : 1.0), 1.0, 58.0);
-      vColor = vec4(aColor.rgb, alpha*(0.75 + pulse*0.25));
+      gl_PointSize = clamp(size*uDpr*perspective*(uPass > 0.5 ? 2.85 : 1.0), 1.0, 52.0);
+      vColor = vec4(aColor.rgb, alpha*(0.78+pulse*0.22));
       vKind = kind;
       vSpark = sparkle;
     }
@@ -144,27 +176,29 @@
 
   const fragmentSource = `
     precision mediump float;
-    uniform float uPass;
-    varying vec4 vColor;
-    varying float vKind;
-    varying float vSpark;
+    uniform mediump float uPass;
+    varying mediump vec4 vColor;
+    varying mediump float vKind;
+    varying mediump float vSpark;
     void main() {
       vec2 q = gl_PointCoord*2.0-1.0;
       float radius = dot(q,q);
       if (radius > 1.0) discard;
-      float core = exp(-radius*24.0);
-      float bloom = exp(-radius*5.4);
-      float rays = exp(-abs(q.x)*28.0)*exp(-abs(q.y)*1.65)
-                 + exp(-abs(q.y)*28.0)*exp(-abs(q.x)*1.65);
-      float flare = rays*vSpark*0.19;
+      float core = exp(-radius*25.0);
+      float bloom = exp(-radius*5.0);
+      float rays = exp(-abs(q.x)*25.0)*exp(-abs(q.y)*1.6)
+                 + exp(-abs(q.y)*25.0)*exp(-abs(q.x)*1.6);
+      float flare = rays*vSpark*0.20;
       float strength = uPass > 0.5
-        ? bloom*0.115 + flare*0.05
-        : core*0.67 + bloom*0.19 + flare;
-      if (vKind < 0.5) strength *= 0.78;
+        ? bloom*0.105+flare*0.055
+        : core*0.69+bloom*0.18+flare;
+      if (vKind < 0.5) strength *= 0.82;
+      if (vKind > 3.5 && vKind < 4.5) strength *= 1.65;
+      if (vKind > 4.5 && vKind < 5.5) strength = uPass > 0.5 ? bloom*0.17 : bloom*0.22;
+      if (vKind > 6.5 && vKind < 7.5) strength = uPass > 0.5 ? bloom*0.12 : core*0.14+bloom*0.12;
       gl_FragColor = vec4(vColor.rgb, min(1.0, vColor.a*strength));
     }
   `;
-
   function compile(gl, kind, source) {
     const shader = gl.createShader(kind);
     gl.shaderSource(shader, source);
@@ -199,183 +233,242 @@
     const points = [];
     const rand = () => random();
     const between = (a, b) => a + (b-a)*rand();
-    const add = (position, origin, color, size, type, seed = rand()) => {
-      points.push(...position, ...origin, ...color, size, rand()*TAU, type, seed);
+    const add = (position, start, color, size, kind, phase = rand()*TAU, seed = rand()) => {
+      points.push(...position, ...start, ...color, size, phase, kind, seed);
+    };
+    const scatter = () => {
+      const a = rand()*TAU;
+      const r = between(2.2, 5.2);
+      return [Math.cos(a)*r, between(-2.3, 2.45), Math.sin(a)*r];
+    };
+    const addTree = (position, color, size, phase = rand()*TAU) => {
+      add(position, scatter(), color, size, 1, phase);
+      if (rand() < (compact ? 0.18 : 0.17)) {
+        add(position, position,
+          [color[0]*0.70, color[1]*0.82, color[2]*0.94, color[3]*0.52],
+          size*1.28, 7, phase);
+      }
     };
 
-    // Polar-night stars: small white points, with a few icy glints.
-    for (let i = 0, n = compact ? 1050 : 1900; i < n; i++) {
-      const icy = rand() < 0.15;
-      const brightness = between(0.18, 0.65);
+    // White pinpoints and a few slightly blue distant stars.
+    for (let i = 0, n = compact ? 700 : 1250; i < n; i++) {
+      const icy = rand() < 0.16;
       add([between(-1, 1), between(-1, 1), 0], [0, 0, 0],
-        icy ? [0.80, 0.91, 1, brightness] : [1, 0.97, 1, brightness],
-        rand() < 0.018 ? between(3.8, 6.2) : between(1.1, 2.9), 0);
+        icy ? [0.76, 0.91, 1, between(0.18, 0.45)]
+            : [1, 1, 1, between(0.18, 0.56)],
+        rand() < 0.02 ? between(3.2, 5.3) : between(1.0, 2.3), 0);
     }
 
-    // Seven overlapping skirts, with loose fringes like the photographed tree.
+    // Loose dust survives the entire sequence and drifts in the black void.
+    for (let i = 0, n = compact ? 650 : 1300; i < n; i++) {
+      const p = scatter();
+      const gold = rand() < 0.22;
+      add(p, p, gold
+        ? [1, 0.77, 0.43, between(0.04, 0.14)]
+        : [0.50, 0.81, 1, between(0.04, 0.13)],
+        between(1.1, 2.8), 8);
+    }
+
+    // The seven overlapping skirts form a luminous cone with scalloped tips.
     const tiers = 7;
-    const branches = compact ? 14 : 18;
-    const leavesPerBranch = compact ? 110 : 180;
+    const branches = compact ? 12 : 20;
+    const leavesPerBranch = compact ? 100 : 180;
     for (let tier = 0; tier < tiers; tier++) {
-      const y0 = -1.83 + tier*0.54;
-      const radius = 1.68*Math.pow(1-tier/7.35, 0.84);
-      const skirtHeight = 0.68 - tier*0.022;
+      const y0 = -1.82+tier*0.54;
+      const radius = 1.70*Math.pow(1-tier/7.36, 0.84);
+      const skirtHeight = 0.71-tier*0.023;
       for (let branch = 0; branch < branches; branch++) {
-        const angle = branch/branches*TAU + tier*0.34;
+        const bearing = branch/branches*TAU+tier*0.39;
         for (let leaf = 0; leaf < leavesPerBranch; leaf++) {
-          const along = Math.pow(rand(), 0.71);
-          const branchAngle = angle + along*0.18 + between(-0.14, 0.14);
+          const along = Math.pow(rand(), 0.68);
+          const angle = bearing+along*0.21+between(-0.12, 0.12);
           const spread = radius*(0.045+0.955*along) *
-            (1 + 0.035*Math.sin(branchAngle*branches + tier));
-          const x = Math.cos(branchAngle)*spread;
-          const z = Math.sin(branchAngle)*spread;
-          const y = y0 + skirtHeight*Math.pow(1-along, 0.83) +
-            between(-0.078, 0.078);
-          const rim = along > 0.80;
+            (1+0.036*Math.sin(angle*branches+tier*1.7));
+          const y = y0+skirtHeight*Math.pow(1-along, 0.78)+between(-0.076, 0.076);
+          const p = [Math.cos(angle)*spread, y, Math.sin(angle)*spread];
+          const rim = along > 0.79;
           const hue = rand();
-          let color;
-          if (rim && hue < 0.55) color = [1, 0.85, 0.96, between(0.47, 0.80)];
-          else if (hue < 0.40) color = [1, 0.66, 0.86, between(0.36, 0.70)];
-          else if (hue < 0.76) color = [1, 0.47, 0.75, between(0.32, 0.65)];
-          else if (hue < 0.94) color = [0.92, 0.72, 1, between(0.30, 0.58)];
-          else color = [0.77, 0.88, 1, between(0.27, 0.50)];
-          const origin = [0, -2.04, 0];
-          add([x, y, z], origin, color,
-            rim && rand() < 0.17 ? between(4.1, 7.7) : between(1.9, 4.1), 1);
+          const color = rim && hue < 0.48
+            ? [0.89, 0.99, 1, between(0.47, 0.79)]
+            : hue < 0.40
+              ? [0.42, 0.86, 1, between(0.31, 0.62)]
+              : hue < 0.74
+                ? [0.66, 0.94, 1, between(0.29, 0.59)]
+                : hue < 0.93
+                  ? [1, 0.86, 0.55, between(0.25, 0.51)]
+                  : [0.93, 0.99, 1, between(0.28, 0.54)];
+          addTree(p, color,
+            rim && rand() < 0.16 ? between(3.6, 7.5) : between(1.8, 3.8));
         }
       }
     }
 
-    // A bright soft core gives the skirts their full, snowy silhouette.
-    for (let i = 0, n = compact ? 4400 : 9200; i < n; i++) {
+    // Dense inner snow provides depth without turning the tree into a solid mesh.
+    for (let i = 0, n = compact ? 4500 : 12000; i < n; i++) {
       const tier = Math.floor(rand()*tiers);
-      const along = rand();
-      const radius = 1.61*Math.pow(1-tier/7.35, 0.84);
-      const r = radius*Math.sqrt(rand())*(0.12+0.88*along);
+      const radius = 1.63*Math.pow(1-tier/7.36, 0.84);
+      const radial = Math.sqrt(rand())*radius;
       const a = rand()*TAU;
-      const p = [r*Math.cos(a), -1.83+tier*0.54+
-        (0.67-tier*0.022)*(1-along)+between(-0.06, 0.06), r*Math.sin(a)];
-      const start = [0, -2.04, 0];
-      const tint = rand();
-      add(p, start, tint < 0.23
-        ? [1, 0.84, 0.96, between(0.20, 0.44)]
-        : tint < 0.68
-          ? [1, 0.56, 0.81, between(0.18, 0.42)]
-          : [0.91, 0.72, 1, between(0.17, 0.38)], between(1.7, 3.3), 1);
+      const y = -1.82+tier*0.54+
+        (0.70-tier*0.023)*(1-radial/radius)+between(-0.08, 0.08);
+      const color = rand() < 0.15
+        ? [1, 0.77, 0.41, between(0.19, 0.39)]
+        : rand() < 0.45
+          ? [0.56, 0.89, 1, between(0.20, 0.44)]
+          : [0.82, 0.97, 1, between(0.17, 0.39)];
+      addTree([Math.cos(a)*radial, y, Math.sin(a)*radial],
+        color, between(1.5, 3.2));
     }
 
-    // Bright scalloped edges describe each of the seven tiers.
+    // A lit fringe on every tier makes the branches pause and bloom outward.
     for (let tier = 0; tier < tiers; tier++) {
-      const n = compact ? 360 : 760;
-      const radius = 1.68*Math.pow(1-tier/7.35, 0.84);
-      const y0 = -1.83+tier*0.54;
+      const n = compact ? 380 : 900;
+      const radius = 1.70*Math.pow(1-tier/7.36, 0.84);
+      const y0 = -1.82+tier*0.54;
       for (let i = 0; i < n; i++) {
-        const a = (i+rand()*0.9)/n*TAU;
-        const lobe = 1+0.05*Math.cos(a*branches-tier*1.8);
-        const r = radius*between(0.88, 1.04)*lobe;
-        const y = y0+0.08*Math.cos(a*branches-tier*1.8)+between(-0.045, 0.065);
-        add([r*Math.cos(a), y, r*Math.sin(a)], [0, -2.04, 0],
-          rand()<0.42 ? [1, 0.94, 1, between(0.43, 0.76)] :
-            [1, 0.68, 0.88, between(0.38, 0.70)],
-          between(2.2, 5.2), 2);
+        const a = (i+rand()*0.8)/n*TAU;
+        const scallop = 1+0.055*Math.cos(a*branches-tier*1.7);
+        const r = radius*between(0.86, 1.05)*scallop;
+        const y = y0+0.075*Math.cos(a*branches-tier*1.7)+between(-0.05, 0.06);
+        addTree([Math.cos(a)*r, y, Math.sin(a)*r],
+          rand() < 0.28
+            ? [1, 0.90, 0.66, between(0.39, 0.69)]
+            : [0.79, 0.98, 1, between(0.38, 0.69)],
+          between(2.3, 5.6), a);
       }
     }
 
-    // Pearl light spirals up the skirts and finishes at the star core.
-    for (let strand = 0; strand < 3; strand++) {
-      const n = compact ? [2300, 750, 300][strand] : [4300, 1450, 550][strand];
+    // Eight interlaced spiral filaments carry the eye up the tree.
+    for (let strand = 0; strand < 8; strand++) {
+      const n = compact ? 420 : 1150;
+      const offset = strand/8*TAU;
       for (let i = 0; i < n; i++) {
-        const t = (i + rand()*0.86)/n;
-        const angle = t*TAU*5.4 + [0, 0.095, -0.11][strand];
-        const r = (1.63*Math.pow(1-t, 0.84)+0.045) *
-          (1 + 0.038*Math.sin(t*TAU*7));
-        const jitter = strand ? 0.09 : 0.045;
-        const x = Math.cos(angle)*(r + between(-jitter, jitter));
-        const z = Math.sin(angle)*(r + between(-jitter, jitter));
-        const y = -1.84 + t*3.86 + between(-jitter, jitter);
-        const start = [0, -2.04, 0];
-        const color = strand === 0
-          ? [1, 0.91, 0.98, between(0.46, 0.78)]
-          : strand === 1
-            ? [1, 0.54, 0.79, between(0.27, 0.52)]
-            : [0.76, 0.88, 1, between(0.20, 0.39)];
-        add([x, y, z], start, color,
-          strand ? between(2.1, 4.4) : between(3.0, 6.4), 2, t);
+        const t = (i+rand()*0.70)/n;
+        const angle = t*TAU*5.4+offset;
+        const r = (1.68*Math.pow(1-t, 0.86)+0.028) *
+          (1+0.042*Math.sin(t*TAU*7));
+        const jitter = strand < 2 ? 0.045 : 0.082;
+        const p = [
+          Math.cos(angle)*(r+between(-jitter, jitter)),
+          -1.82+t*3.86+between(-jitter, jitter),
+          Math.sin(angle)*(r+between(-jitter, jitter))
+        ];
+        const gold = strand === 1 || strand === 4 || strand === 6;
+        addTree(p, gold
+          ? [1, 0.84, 0.50, between(0.36, 0.70)]
+          : [0.80, 0.98, 1, between(0.36, 0.72)],
+          strand < 2 ? between(2.9, 6.0) : between(2.0, 4.5), angle);
       }
     }
 
-    // Four curved arms blossom from the gathered fountain into a rose galaxy.
-    for (let i = 0, n = compact ? 3600 : 7200; i < n; i++) {
-      const arm = Math.floor(rand()*4);
-      const r = Math.pow(rand(), 0.72)*2.78;
-      const angle = arm*TAU/4 + r*2.12 +
-        (rand()+rand()+rand()-1.5)*(0.18+0.075*r);
-      const p = [Math.cos(angle)*r, -2.055+between(-0.055, 0.055), Math.sin(angle)*r];
-      const hue = rand();
-      add(p, [0, -2.04, 0], hue < 0.27
-        ? [1, 0.90, 0.98, between(0.28, 0.57)]
-        : hue < 0.77
-          ? [1, 0.46, 0.76, between(0.23, 0.49)]
-          : [0.80, 0.78, 1, between(0.20, 0.43)],
-        between(1.6, 4.4), 3);
+    // Twenty-eight slim rivers sweep in from every compass direction.
+    const rivers = compact ? 18 : 28;
+    const riverDots = compact ? 175 : 320;
+    for (let river = 0; river < rivers; river++) {
+      const phase = river/rivers*TAU;
+      const gold = river % 5 === 0 || river % 7 === 2;
+      for (let i = 0; i < riverDots; i++) {
+        const progress = (i+rand()*0.45)/riverDots;
+        add([progress, between(-0.055, 0.055), between(-0.055, 0.055)],
+          [0, 0, 0], gold
+            ? [1, 0.76, 0.38, between(0.28, 0.60)]
+            : [0.38, 0.83, 1, between(0.28, 0.64)],
+          rand() < 0.065 ? between(4.8, 8.8) : between(1.9, 3.8),
+          2, phase+between(-0.018, 0.018));
+      }
     }
 
-    // Star dust and fine concentric orbits give the base a galactic halo.
-    for (let i = 0, n = compact ? 1450 : 3000; i < n; i++) {
+    // Golden pearls condense on each skirt, then broken chains join them.
+    for (let tier = 0; tier < tiers; tier++) {
+      const radius = 1.70*Math.pow(1-tier/7.36, 0.84);
+      const y = -1.82+tier*0.54+0.13;
+      const pearls = compact ? 10 : 15;
+      for (let j = 0; j < pearls; j++) {
+        const a = (j+0.25+tier*0.17)/pearls*TAU;
+        const cx = Math.cos(a)*radius*0.92;
+        const cz = Math.sin(a)*radius*0.92;
+        const n = compact ? 11 : 19;
+        for (let k = 0; k < n; k++) {
+          const orbit = rand()*TAU;
+          const rad = Math.sqrt(rand())*0.047;
+          const p = [cx+rad*Math.cos(orbit),
+            y+rad*Math.sin(orbit), cz+between(-0.032, 0.032)];
+          add(p, [p[0]*0.73, p[1]-0.16, p[2]*0.73],
+            [1, 0.77+rand()*0.17, 0.35+rand()*0.25, between(0.42, 0.79)],
+            k === 0 ? between(7.0, 10.0) : between(2.1, 5.0), 3);
+        }
+      }
+      const chainCount = compact ? 270 : 560;
+      for (let i = 0; i < chainCount; i++) {
+        if ((i % 71) > 53 || rand() < 0.10) continue;
+        const a = i/chainCount*TAU+tier*0.17;
+        const r = radius*(0.88+0.035*Math.sin(a*6+tier));
+        const p = [Math.cos(a)*r, y+0.04*Math.sin(a*6), Math.sin(a)*r];
+        add(p, [p[0]*0.80, p[1]-0.13, p[2]*0.80],
+          [1, 0.72, 0.37, between(0.19, 0.45)], between(1.5, 3.6), 3);
+      }
+    }
+
+    // Five-point star: outline, sparse inner dust and little rays.
+    const starVerts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI/2+i*Math.PI/5;
+      const r = i % 2 ? 0.105 : 0.245;
+      starVerts.push([Math.cos(a)*r, Math.sin(a)*r]);
+    }
+    for (let edge = 0; edge < 10; edge++) {
+      const a = starVerts[edge];
+      const b = starVerts[(edge+1)%10];
+      const n = compact ? 25 : 46;
+      for (let i = 0; i < n; i++) {
+        const f = (i+rand()*0.35)/n;
+        const p = [a[0]+(b[0]-a[0])*f, 2.10+a[1]+(b[1]-a[1])*f,
+          between(-0.016, 0.016)];
+        add(p, p, [1, 0.94, 0.70, between(0.53, 0.95)],
+          between(2.8, 6.2), 4);
+      }
+    }
+    for (let i = 0, n = compact ? 120 : 245; i < n; i++) {
       const a = rand()*TAU;
-      const r = Math.pow(rand(), 0.56)*2.95;
-      add([Math.cos(a)*r, -2.065+between(-0.035, 0.035), Math.sin(a)*r],
-        [0, -2.04, 0], rand()<0.68
-          ? [1, 0.61, 0.84, between(0.10, 0.29)]
-          : [0.80, 0.85, 1, between(0.10, 0.25)],
-        between(1.2, 3.1), 3);
-    }
-    for (let ring = 0; ring < 10; ring++) {
-      const n = compact ? 90+ring*10 : 190+ring*20;
-      const r = 0.48+ring*0.27;
-      for (let i = 0; i < n; i++) {
-        const a = (i+rand()*0.8)/n*TAU+ring*0.23;
-        const rad = r+between(-0.028, 0.028);
-        add([Math.cos(a)*rad, -2.075+between(-0.02, 0.02), Math.sin(a)*rad],
-          [0, -2.04, 0], [1, 0.72, 0.92, between(0.13, 0.34)],
-          between(1.3, 3.2), 3);
-      }
+      const r = Math.sqrt(rand())*0.12;
+      const p = [Math.cos(a)*r, 2.10+Math.sin(a)*r, between(-0.02, 0.02)];
+      add(p, p, [1, 0.86, 0.54, between(0.24, 0.61)],
+        between(2.1, 5.5), 4);
     }
 
-    // A dense bright stream launches from the gift before the galaxy opens.
-    for (let i = 0, n = compact ? 1850 : 3500; i < n; i++) {
-      add([0, 0, 0], [0, -2.04, 0], rand()<0.28
-        ? [1, 0.94, 1, between(0.36, 0.71)]
-        : [1, 0.44, 0.79, between(0.34, 0.69)],
-        between(2.3, 5.9), 4);
+    // A descending luminous shaft ends at the star.
+    for (let i = 0, n = compact ? 220 : 430; i < n; i++) {
+      const height = rand();
+      const p = [between(-0.14, 0.14)*(1-height*0.5),
+        2.12+height*1.8, between(-0.07, 0.07)];
+      add(p, p, [0.78+rand()*0.22, 0.86+rand()*0.14, 1,
+        between(0.03, 0.12)],
+        between(8.0, 25.0), 5);
     }
 
-    // A compact, soft eight-ray glint at the tree tip.
-    for (let i = 0, n = compact ? 260 : 470; i < n; i++) {
-      const spoke = Math.floor(rand()*8);
-      const a = spoke*TAU/8+between(-0.13, 0.13);
-      const r = Math.pow(rand(), 1.65)*0.26;
-      const x = Math.cos(a)*r;
-      const y = 2.05+Math.sin(a)*r;
-      const z = between(-0.035, 0.035);
-      add([x, y, z], [x, y, z], rand()<0.58
-        ? [1, 0.96, 1, between(0.43, 0.85)]
-        : [1, 0.62, 0.86, between(0.39, 0.75)],
-        between(2.4, 6.3), 5);
-    }
-
-    // Sparse bright flecks give the white-pink tree some depth.
-    for (let i = 0, n = compact ? 350 : 690; i < n; i++) {
-      const t = rand();
-      const r = (1.43*Math.pow(1-t, 0.84)+0.04)*Math.sqrt(rand());
+    // Shock ring and flyaway sparks at the ignition point.
+    for (let i = 0, n = compact ? 330 : 670; i < n; i++) {
       const a = rand()*TAU;
-      const p = [r*Math.cos(a), -1.8+t*3.55, r*Math.sin(a)];
-      add(p, [0, -2.04, 0],
-        [1, 0.79, 0.93, between(0.09, 0.23)], between(6, 11), 6);
+      const p = [0, 0, between(-0.015, 0.015)];
+      add(p, p, rand() < 0.55
+        ? [1, 0.87, 0.58, between(0.29, 0.70)]
+        : [0.73, 0.92, 1, between(0.27, 0.63)],
+        between(1.8, 5.6), 6, a);
     }
+
+    // Fine glints skim a shallow mirror surface.
+    for (let i = 0, n = compact ? 220 : 560; i < n; i++) {
+      const a = rand()*TAU;
+      const r = Math.sqrt(rand())*2.7;
+      const p = [Math.cos(a)*r, -1.90+between(-0.018, 0.018), Math.sin(a)*r];
+      add(p, p, rand() < 0.22
+        ? [1, 0.76, 0.43, between(0.09, 0.25)]
+        : [0.53, 0.84, 1, between(0.08, 0.23)],
+        between(1.1, 3.4), 9);
+    }
+
     return new Float32Array(points);
   }
-
   class TreeParticleScene {
     constructor(canvas) {
       this.canvas = canvas;
@@ -419,7 +512,7 @@
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-      gl.clearColor(0.001, 0.003, 0.010, 1);
+      gl.clearColor(0.0005, 0.0015, 0.006, 1);
       this.resize(canvas.clientWidth || window.innerWidth,
         canvas.clientHeight || window.innerHeight, window.devicePixelRatio || 1);
     }
@@ -430,7 +523,7 @@
       this.width = Math.max(1, width);
       this.height = Math.max(1, height);
       this.dpr = clamp(dpr, 1, 2);
-      this.scale = Math.min(this.height*0.183, this.width*0.225);
+      this.scale = Math.min(this.height*0.124, this.width*0.19);
       if (!this.available) return;
       const pixelWidth = Math.max(1, Math.round(this.width*this.dpr));
       const pixelHeight = Math.max(1, Math.round(this.height*this.dpr));
@@ -449,10 +542,10 @@
     getMetrics() {
       return {
         time: this.time,
-        progress: this.started ? smooth(0.6, 9.3, this.time) : 0,
+        progress: this.started ? smooth(1.2, 10.3, this.time) : 0,
         rotation: this.rotation,
         centerX: this.width*0.5,
-        centerY: this.height*0.525,
+        centerY: this.height*0.56,
         scale: this.scale,
         started: this.started
       };
@@ -466,8 +559,9 @@
       const viewY = y*Math.cos(PITCH)-tz*Math.sin(PITCH);
       const viewZ = y*Math.sin(PITCH)+tz*Math.cos(PITCH);
       const perspective = CAMERA/Math.max(1.5, CAMERA-viewZ);
-      const sx = this.width*0.5 + tx*this.scale*perspective;
-      const sy = this.height*0.525 - viewY*this.scale*perspective;
+      const push = mix(0.79, 1, smooth(0, 10, this.time));
+      const sx = this.width*0.5 + tx*this.scale*perspective*push;
+      const sy = this.height*0.56 - viewY*this.scale*perspective*push;
       return {
         x: sx, y: sy, scale: this.scale*perspective,
         depth: viewZ, front: tz >= 0,
@@ -480,7 +574,7 @@
       if (!this.available) return;
       if (this.started) {
         this.time = this.reducedMotion ? 12 : Math.max(0, (nowMs-this.startAt)/1000);
-        this.rotation = this.reducedMotion ? 0 : this.time*0.108;
+        this.rotation = this.reducedMotion ? 0 : this.time*0.062 + Math.sin(this.time*0.26)*0.065;
       }
       const gl = this.gl;
       gl.clear(gl.COLOR_BUFFER_BIT);

@@ -26,8 +26,8 @@
   let wishCharacters = [];
   let started = false;
   let lastCodeIndex = -1;
-  const MESSAGE_ENTER_AT = 9.3;
-  const WISH_REVEAL_AT = 10.15;
+  const MESSAGE_ENTER_AT = 10.5;
+  const WISH_REVEAL_AT = 11.1;
   const SECONDS_PER_CHARACTER = .085;
 
   function normalizeWish(value) {
@@ -41,15 +41,15 @@
     { at: 0, html: '<span class="code-comment">// Christmas Eve</span>' },
     { at: .45, html: '<span class="code-keyword">const</span> wish = readMessage();' },
     { at: .9, html: '' },
-    { at: 1.1, html: '<span class="code-keyword">const</span> light = pinkBox.open();' },
-    { at: 1.8, html: '<span class="code-keyword">await</span> light.spiralUp();' },
-    { at: 3.0, html: '<span class="code-keyword">const</span> galaxy = light.bloom();' },
-    { at: 4.0, html: 'galaxy.formBase();' },
-    { at: 4.9, html: '' },
-    { at: 5.1, html: 'tree.growFrom(galaxy);' },
-    { at: 6.5, html: '<span class="code-keyword">await</span> light.traceBranches();' },
-    { at: 8.7, html: 'tree.tip = starlight();' },
-    { at: 9.7, html: 'write(<span class="code-string">"Merry Christmas"</span>);' }
+    { at: 1.2, html: '<span class="code-keyword">const</span> dust = cosmos.scatter();' },
+    { at: 2.0, html: '<span class="code-keyword">await</span> gravity.gather(dust);' },
+    { at: 3.2, html: '<span class="code-keyword">const</span> rivers = dust.spiral();' },
+    { at: 4.5, html: 'tree.weaveFrom(rivers);' },
+    { at: 5.7, html: '' },
+    { at: 6.2, html: '<span class="code-keyword">await</span> tree.branches.bloom();' },
+    { at: 8.3, html: 'tree.ornaments = goldenStars();' },
+    { at: 9.4, html: 'tree.tip = igniteStar();' },
+    { at: 10.4, html: 'write(<span class="code-string">"Merry Christmas"</span>);' }
   ];
   codeLines.innerHTML = code.map(line => `<li>${line.html || '&nbsp;'}</li>`).join('');
   const lineNodes = Array.from(codeLines.children);
@@ -79,7 +79,6 @@
     wishCaption.textContent = reducedMotion ? wish : '';
     wishCaption.hidden = false;
     welcome.hidden = true;
-    stage.classList.add('is-playing');
     codePanel.hidden = false;
     messagePanel.hidden = false;
     messagePanel.classList.remove('is-visible');
@@ -89,7 +88,7 @@
     if (reducedMotion) renderer.setReducedMotion(true);
     wishInput.blur();
     if (reducedMotion) {
-      updateCode(16);
+      updateCode(18);
       messagePanel.classList.add('is-visible');
       if (!isShared) finishButton.hidden = false;
     }
@@ -114,7 +113,7 @@
           wishCaption.textContent = wishCharacters.slice(0, visibleCount).join('');
         }
       }
-      const finishedAt = Math.max(12.2,
+      const finishedAt = Math.max(13.0,
         WISH_REVEAL_AT + wishCharacters.length * SECONDS_PER_CHARACTER + .75);
       if (!isShared && time >= finishedAt) finishButton.hidden = false;
     }
