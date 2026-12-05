@@ -7,7 +7,7 @@
   const PITCH = .12;
   const PITCH_C = Math.cos(PITCH);
   const PITCH_S = Math.sin(PITCH);
-  const PALETTE = ['#f4ffff', '#76e4ec', '#58aed9', '#ffe2a1', '#f6b659', '#fff7d4', '#c4e9ff'];
+  const PALETTE = ['#cdeef6', '#60d6e5', '#368fbc', '#ffce7e', '#df9d4c', '#ffe5a8', '#a7d9eb', '#fffdfa'];
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = (a, b, x) => {
@@ -62,8 +62,8 @@
 
     const addTree = (x, y, z, height, edge = false) => {
       const r = random();
-      const tint = edge && r < .44 ? 0 : r < .27 ? 1 : r < .47 ? 6 :
-        r < .66 ? 2 : r < .84 ? 3 : 5;
+      const tint = edge && r < .16 ? 0 : r < .31 ? 1 : r < .58 ? 2 :
+        r < .78 ? 3 : r < .92 ? 4 : 5;
       tree.push({ x, y, z, height, tint, seed: random(), phase: range(0, TAU),
         size: edge && random() < .10 ? range(1.8, 3.0) : range(.7, 1.8),
         flare: random() < (edge ? .055 : .012) });
@@ -118,7 +118,7 @@
           y: -1.86 + f * 3.73 + range(-.05, .05),
           z: Math.sin(angle) * (r + range(-.045, .045)),
           height: f, seed: random(), phase: range(0, TAU),
-          size: range(.9, 2.3), tint: strand % 3 === 0 ? 3 : strand % 2 ? 0 : 1,
+          size: range(.9, 2.3), tint: strand % 3 === 0 ? 3 : strand % 2 ? 6 : 1,
           flare: random() < .035 });
       }
     }
@@ -170,14 +170,14 @@
       for (let j = 0; j < 18; j++) {
         const u = j / 18;
         star.push({ x: mix(a.x, b.x, u), y: mix(a.y, b.y, u),
-          seed: random(), size: range(1.0, 2.4), tint: random() < .76 ? 5 : 0 });
+          seed: random(), size: range(1.0, 2.4), tint: random() < .76 ? 7 : 5 });
       }
     }
     while (star.length < (compact ? 270 : 390)) {
       const x = range(-1, 1);
       const y = range(-1, 1);
       if (insidePolygon(x, y, outline)) star.push({ x, y, seed: random(),
-        size: range(.7, 1.9), tint: random() < .8 ? 5 : 0 });
+        size: range(.7, 1.9), tint: random() < .8 ? 7 : 5 });
     }
 
     for (let i = 0, n = compact ? 240 : 430; i < n; i++) {
@@ -441,7 +441,7 @@
         if (!q.visible) continue;
         const sparkle = Math.pow(Math.max(0, Math.sin(t * 2.6 + p.phase)), 14);
         this.dot(q.x, q.y, p.size * q.scale / this.scale, p.tint,
-          reveal * (.53 + sparkle * .36), p.flare && sparkle > .22);
+          reveal * (.43 + sparkle * .29), p.flare && sparkle > .22);
       }
       this.ctx.globalAlpha = 1;
     }

@@ -193,6 +193,9 @@
         ? bloom*0.105+flare*0.055
         : core*0.69+bloom*0.18+flare;
       if (vKind < 0.5) strength *= 0.82;
+      // Tens of thousands of tree points share pixels. Keep their cyan/gold
+      // channels below additive clipping while the ornaments stay luminous.
+      if (vKind > 0.5 && vKind < 1.5) strength *= uPass > 0.5 ? 0.22 : 0.30;
       if (vKind > 3.5 && vKind < 4.5) strength *= 1.65;
       if (vKind > 4.5 && vKind < 5.5) strength = uPass > 0.5 ? bloom*0.17 : bloom*0.22;
       if (vKind > 6.5 && vKind < 7.5) strength = uPass > 0.5 ? bloom*0.12 : core*0.14+bloom*0.12;
@@ -264,8 +267,8 @@
       const p = scatter();
       const gold = rand() < 0.22;
       add(p, p, gold
-        ? [1, 0.77, 0.43, between(0.04, 0.14)]
-        : [0.50, 0.81, 1, between(0.04, 0.13)],
+        ? [1, 0.70, 0.27, between(0.04, 0.14)]
+        : [0.23, 0.76, 1, between(0.04, 0.13)],
         between(1.1, 2.8), 8);
     }
 
@@ -289,14 +292,14 @@
           const rim = along > 0.79;
           const hue = rand();
           const color = rim && hue < 0.48
-            ? [0.89, 0.99, 1, between(0.47, 0.79)]
+            ? [0.44, 0.93, 1, between(0.43, 0.70)]
             : hue < 0.40
-              ? [0.42, 0.86, 1, between(0.31, 0.62)]
+              ? [0.11, 0.68, 1, between(0.31, 0.58)]
               : hue < 0.74
-                ? [0.66, 0.94, 1, between(0.29, 0.59)]
+                ? [0.24, 0.81, 1, between(0.29, 0.56)]
                 : hue < 0.93
-                  ? [1, 0.86, 0.55, between(0.25, 0.51)]
-                  : [0.93, 0.99, 1, between(0.28, 0.54)];
+                  ? [1, 0.68, 0.20, between(0.24, 0.47)]
+                  : [0.59, 0.91, 1, between(0.27, 0.49)];
           addTree(p, color,
             rim && rand() < 0.16 ? between(3.6, 7.5) : between(1.8, 3.8));
         }
@@ -312,10 +315,10 @@
       const y = -1.82+tier*0.54+
         (0.70-tier*0.023)*(1-radial/radius)+between(-0.08, 0.08);
       const color = rand() < 0.15
-        ? [1, 0.77, 0.41, between(0.19, 0.39)]
+        ? [1, 0.63, 0.18, between(0.19, 0.39)]
         : rand() < 0.45
-          ? [0.56, 0.89, 1, between(0.20, 0.44)]
-          : [0.82, 0.97, 1, between(0.17, 0.39)];
+          ? [0.16, 0.71, 1, between(0.20, 0.44)]
+          : [0.36, 0.84, 1, between(0.17, 0.39)];
       addTree([Math.cos(a)*radial, y, Math.sin(a)*radial],
         color, between(1.5, 3.2));
     }
@@ -332,8 +335,8 @@
         const y = y0+0.075*Math.cos(a*branches-tier*1.7)+between(-0.05, 0.06);
         addTree([Math.cos(a)*r, y, Math.sin(a)*r],
           rand() < 0.28
-            ? [1, 0.90, 0.66, between(0.39, 0.69)]
-            : [0.79, 0.98, 1, between(0.38, 0.69)],
+            ? [1, 0.72, 0.28, between(0.36, 0.65)]
+            : [0.41, 0.88, 1, between(0.36, 0.65)],
           between(2.3, 5.6), a);
       }
     }
@@ -355,8 +358,8 @@
         ];
         const gold = strand === 1 || strand === 4 || strand === 6;
         addTree(p, gold
-          ? [1, 0.84, 0.50, between(0.36, 0.70)]
-          : [0.80, 0.98, 1, between(0.36, 0.72)],
+          ? [1, 0.72, 0.28, between(0.34, 0.65)]
+          : [0.34, 0.87, 1, between(0.34, 0.65)],
           strand < 2 ? between(2.9, 6.0) : between(2.0, 4.5), angle);
       }
     }
@@ -371,8 +374,8 @@
         const progress = (i+rand()*0.45)/riverDots;
         add([progress, between(-0.055, 0.055), between(-0.055, 0.055)],
           [0, 0, 0], gold
-            ? [1, 0.76, 0.38, between(0.28, 0.60)]
-            : [0.38, 0.83, 1, between(0.28, 0.64)],
+            ? [1, 0.68, 0.20, between(0.28, 0.60)]
+            : [0.18, 0.76, 1, between(0.28, 0.64)],
           rand() < 0.065 ? between(4.8, 8.8) : between(1.9, 3.8),
           2, phase+between(-0.018, 0.018));
       }
@@ -394,7 +397,7 @@
           const p = [cx+rad*Math.cos(orbit),
             y+rad*Math.sin(orbit), cz+between(-0.032, 0.032)];
           add(p, [p[0]*0.73, p[1]-0.16, p[2]*0.73],
-            [1, 0.77+rand()*0.17, 0.35+rand()*0.25, between(0.42, 0.79)],
+            [1, 0.65+rand()*0.13, 0.18+rand()*0.15, between(0.42, 0.79)],
             k === 0 ? between(7.0, 10.0) : between(2.1, 5.0), 3);
         }
       }
@@ -405,7 +408,7 @@
         const r = radius*(0.88+0.035*Math.sin(a*6+tier));
         const p = [Math.cos(a)*r, y+0.04*Math.sin(a*6), Math.sin(a)*r];
         add(p, [p[0]*0.80, p[1]-0.13, p[2]*0.80],
-          [1, 0.72, 0.37, between(0.19, 0.45)], between(1.5, 3.6), 3);
+          [1, 0.66, 0.22, between(0.19, 0.45)], between(1.5, 3.6), 3);
       }
     }
 
