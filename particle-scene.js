@@ -195,10 +195,10 @@
       if (vKind < 0.5) strength *= 0.82;
       // Tens of thousands of tree points share pixels. Keep their cyan/gold
       // channels below additive clipping while the ornaments stay luminous.
-      if (vKind > 0.5 && vKind < 1.5) strength *= uPass > 0.5 ? 0.22 : 0.30;
+      if (vKind > 0.5 && vKind < 1.5) strength *= uPass > 0.5 ? 0.42 : 0.50;
       if (vKind > 3.5 && vKind < 4.5) strength *= 1.65;
       if (vKind > 4.5 && vKind < 5.5) strength = uPass > 0.5 ? bloom*0.17 : bloom*0.22;
-      if (vKind > 6.5 && vKind < 7.5) strength = uPass > 0.5 ? bloom*0.12 : core*0.14+bloom*0.12;
+      if (vKind > 6.5 && vKind < 7.5) strength = uPass > 0.5 ? bloom*0.075 : core*0.09+bloom*0.075;
       gl_FragColor = vec4(vColor.rgb, min(1.0, vColor.a*strength));
     }
   `;
