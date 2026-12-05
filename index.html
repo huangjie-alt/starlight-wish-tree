@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#02040b" />
-    <meta name="description" content="写下祝福，看青蓝与暖金的星尘汇聚成圣诞树。" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="写下祝福，看粉紫星尘汇聚成圣诞树。" />
     <title>写给你的星光圣诞树</title>
-    <link rel="stylesheet" href="./style.css?v=20261205-v8" />
+    <link rel="stylesheet" href="./style.css?v=20261205-v9" />
   </head>
   <body>
     <main class="screen" aria-label="星光圣诞树">
@@ -22,20 +22,23 @@
           <h2 class="message-panel__title">Merry Christmas</h2>
           <p class="message-panel__to">TO: 亲爱的你</p>
           <p class="wish-caption" id="wishCaption" hidden></p>
-          <p class="message-panel__sign">愿星光照亮这个冬天 ✦</p>
+          <p class="message-panel__sign" id="messageSign">愿星光照亮这个冬天 ✦</p>
         </aside>
         <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
           <div class="welcome__glow" aria-hidden="true"></div>
           <div class="welcome__content">
             <p class="eyebrow">一份会发光的心意</p>
             <h1 id="welcomeTitle">把想说的话<br />写进星光里</h1>
-            <p class="intro">写下一句祝福，看青蓝与暖金的星尘在黑夜里汇聚成圣诞树，再把这份心意送给 TA。</p>
+            <p class="intro">写下一句祝福，看粉紫星尘在黑夜里汇聚成圣诞树，再把这份心意送给 TA。</p>
             <p class="landscape-hint">手机端请横屏观看</p>
             <form id="wishForm" class="wish-form">
               <label for="wishInput">想对 TA 说的话</label>
-              <textarea id="wishInput" name="wish" maxlength="60" rows="3" placeholder="例如：愿你的每一天都有光，也有我。" required></textarea>
+              <textarea id="wishInput" name="wish" maxlength="60" rows="3" placeholder="写下你想说的祝福" required>圣诞快乐！
+但愿这个冬天，爱与好运同在，
+在无法预料的未来里，我们平安就好。
+祝眉目舒展，顺问冬安。</textarea>
               <div class="wish-form__footer">
-                <span id="wishCount" aria-live="polite">0 / 60</span>
+                <span id="wishCount" aria-live="polite">50 / 60</span>
                 <button class="primary-button" type="submit">开始点亮</button>
               </div>
             </form>
@@ -57,10 +60,10 @@
           </div>
         </section>
       </div>
-      <p class="sr-only">输入祝福语后点开始，游离粒子会盘旋汇聚成圣诞树，祝福语出现在右侧。完成后可复制分享链接。</p>
+      <p class="sr-only">输入祝福语后点开始，粉紫星尘会盘旋汇聚成圣诞树，祝福语逐行出现在右侧。完成后可复制分享链接。</p>
     </main>
-    <script src="./particle-scene.js?v=20261205-v8"></script>
-    <script src="./canvas-scene.js?v=20261205-v8"></script>
-    <script src="./app.js?v=20261205-v8"></script>
+    <script src="./particle-scene.js?v=20261205-v9"></script>
+    <script src="./canvas-scene.js?v=20261205-v9"></script>
+    <script src="./app.js?v=20261205-v9"></script>
   </body>
 </html>

@@ -13,6 +13,7 @@
   const shareStatus = document.getElementById('shareStatus');
   const wishCaption = document.getElementById('wishCaption');
   const messagePanel = document.getElementById('messagePanel');
+  const messageSign = document.getElementById('messageSign');
   const codePanel = document.getElementById('codePanel');
   const codeLines = document.getElementById('codeLines');
   const copyLink = document.getElementById('copyLink');
@@ -23,41 +24,55 @@
   const SHARE_URL = 'https://huangjie-alt.github.io/starlight-wish-tree/';
   let renderer;
   let wish = '';
-  let wishCharacters = [];
+  let wishLineNodes = [];
   let started = false;
   let lastCodeIndex = -1;
-  const MESSAGE_ENTER_AT = 10.5;
-  const WISH_REVEAL_AT = 11.1;
-  const SECONDS_PER_CHARACTER = .085;
+  const MESSAGE_ENTER_AT = 11.9;
+  const WISH_REVEAL_AT = 13.55;
+  const SECONDS_PER_LINE = .85;
 
   function normalizeWish(value) {
     return [...String(value || '')
-      .replace(/[\u0000-\u001f\u007f]/g, ' ')
-      .replace(/\s+/g, ' ')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+      .replace(/[^\S\n]+/g, ' ')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{2,}/g, '\n')
       .trim()].slice(0, 60).join('');
+  }
+
+  function splitWishLines(value) {
+    const lines = [];
+    for (const paragraph of value.split('\n')) {
+      const remaining = [...paragraph];
+      while (remaining.length > 22) lines.push(remaining.splice(0, 22).join(''));
+      if (remaining.length) lines.push(remaining.join(''));
+    }
+    return lines.length > 6 ? [...lines.slice(0, 5), lines.slice(5).join(' ')] : lines;
   }
 
   const code = [
     { at: 0, html: '<span class="code-comment">// Christmas Eve</span>' },
-    { at: .45, html: '<span class="code-keyword">const</span> wish = readMessage();' },
-    { at: .9, html: '' },
-    { at: 1.2, html: '<span class="code-keyword">const</span> dust = cosmos.scatter();' },
-    { at: 2.0, html: '<span class="code-keyword">await</span> gravity.gather(dust);' },
-    { at: 3.2, html: '<span class="code-keyword">const</span> rivers = dust.spiral();' },
-    { at: 4.5, html: 'tree.weaveFrom(rivers);' },
-    { at: 5.7, html: '' },
-    { at: 6.2, html: '<span class="code-keyword">await</span> tree.branches.bloom();' },
-    { at: 8.3, html: 'tree.ornaments = goldenStars();' },
-    { at: 9.4, html: 'tree.tip = igniteStar();' },
-    { at: 10.4, html: 'write(<span class="code-string">"Merry Christmas"</span>);' }
+    { at: 0, html: '<span class="code-keyword">const</span> wish = readMessage();' },
+    { at: 0, html: '' },
+    { at: 0, html: '<span class="code-keyword">const</span> light = traceSpiral();' },
+    { at: 0, html: '<span class="code-keyword">await</span> light.climb();' },
+    { at: 0, html: '<span class="code-keyword">const</span> dust = light.scatter();' },
+    { at: 0, html: '<span class="code-keyword">await</span> dust.formNebula();' },
+    { at: 0, html: '' },
+    { at: 4.5, html: 'tree.formFrom(dust);' },
+    { at: 6.2, html: '<span class="code-keyword">await</span> tree.branches.grow();' },
+    { at: 8.6, html: '<span class="code-keyword">await</span> tree.ribbon.spiral();' },
+    { at: 10.4, html: 'tree.tip = heart(dust);' },
+    { at: 11.9, html: 'write(<span class="code-string">"Merry Christmas"</span>);' }
   ];
   codeLines.innerHTML = code.map(line => `<li>${line.html || '&nbsp;'}</li>`).join('');
   const lineNodes = Array.from(codeLines.children);
 
   function updateCode(time) {
-    let active = 0;
+    let active = -1;
     for (let i = 0; i < code.length; i++) {
-      if (time >= code[i].at) active = i;
+      if (i >= 8 && time >= code[i].at) active = i;
       lineNodes[i]?.classList.toggle('is-visible', time >= code[i].at);
     }
     if (active === lastCodeIndex) return;
@@ -75,21 +90,30 @@
   function startWish(value) {
     wish = normalizeWish(value);
     if (!wish) return;
-    wishCharacters = [...wish];
-    wishCaption.textContent = reducedMotion ? wish : '';
+    wishCaption.innerHTML = '';
+    wishLineNodes = splitWishLines(wish).map(line => {
+      const element = document.createElement('span');
+      element.className = 'wish-line';
+      element.textContent = line;
+      wishCaption.appendChild(element);
+      return element;
+    });
     wishCaption.hidden = false;
     welcome.hidden = true;
     codePanel.hidden = false;
     messagePanel.hidden = false;
     messagePanel.classList.remove('is-visible');
+    messageSign.classList.remove('is-visible');
     finishButton.hidden = true;
     started = true;
     renderer.start();
     if (reducedMotion) renderer.setReducedMotion(true);
     wishInput.blur();
     if (reducedMotion) {
-      updateCode(18);
+      updateCode(20);
       messagePanel.classList.add('is-visible');
+      wishLineNodes.forEach(line => line.classList.add('is-visible'));
+      messageSign.classList.add('is-visible');
       if (!isShared) finishButton.hidden = false;
     }
   }
@@ -106,15 +130,14 @@
       const time = renderer.getMetrics().time || 0;
       updateCode(time);
       if (time >= MESSAGE_ENTER_AT) messagePanel.classList.add('is-visible');
-      if (time >= WISH_REVEAL_AT) {
-        const visibleCount = Math.min(wishCharacters.length,
-          Math.floor((time - WISH_REVEAL_AT) / SECONDS_PER_CHARACTER) + 1);
-        if ([...wishCaption.textContent].length !== visibleCount) {
-          wishCaption.textContent = wishCharacters.slice(0, visibleCount).join('');
+      wishLineNodes.forEach((line, index) => {
+        if (time >= WISH_REVEAL_AT + index * SECONDS_PER_LINE) {
+          line.classList.add('is-visible');
         }
-      }
-      const finishedAt = Math.max(13.0,
-        WISH_REVEAL_AT + wishCharacters.length * SECONDS_PER_CHARACTER + .75);
+      });
+      const signAt = WISH_REVEAL_AT + Math.max(0, wishLineNodes.length - 1) * SECONDS_PER_LINE + 1;
+      if (time >= signAt) messageSign.classList.add('is-visible');
+      const finishedAt = signAt + 1.1;
       if (!isShared && time >= finishedAt) finishButton.hidden = false;
     }
     requestAnimationFrame(frame);
@@ -123,6 +146,7 @@
   wishInput.addEventListener('input', () => {
     wishCount.textContent = `${[...wishInput.value].length} / 60`;
   });
+  wishCount.textContent = `${[...wishInput.value].length} / 60`;
   wishForm.addEventListener('submit', event => {
     event.preventDefault();
     startWish(wishInput.value);
