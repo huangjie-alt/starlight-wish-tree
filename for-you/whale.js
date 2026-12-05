@@ -2,9 +2,11 @@
   'use strict';
   const recipient = new URLSearchParams(location.hash.slice(1)).get('to')?.trim();
   if (recipient) {
-    const salutation = '给' + Array.from(recipient).slice(0,24).join('');
-    document.querySelector('.salutation .ink').textContent = salutation;
-    document.title = '星海里的鲸 · ' + salutation;
+    const name = Array.from(recipient).slice(0,24).join('');
+    const dedication = document.querySelector('.greeting-zh');
+    dedication.textContent = '——' + name;
+    dedication.hidden = false;
+    document.title = '星海里的鲸 · 给' + name;
   }
   const main = document.querySelector('.night');
   const picture = document.querySelector('#whale-picture');
@@ -366,12 +368,13 @@
   const messageAt=entrance.duration+.45;
   const starts=[.15,1.05,flowAt,schoolAt,messageAt];
   code.forEach((e,i)=>cue(e,starts[i],.63));
-  cue(document.querySelector('.salutation .ink'),messageAt);
-  cue(document.querySelector('h1 .ink'),messageAt+.65,1.4);
-  document.querySelectorAll('.words .ink').forEach((e,i)=>cue(e,messageAt+2+i*.95,1.15));
+  cue(document.querySelector('.greeting .ink'),messageAt,1.4);
+  const messageLines=document.querySelectorAll('.letter :is(.quote,.words) .ink');
+  const firstLine=messageAt+1.65, lineInterval=.92;
+  messageLines.forEach((line,i)=>cue(line,firstLine+i*lineInterval));
+  const signatureAt=firstLine+(messageLines.length-1)*lineInterval+1.35;
   const signature=document.querySelector('.signature');
-  signature.style.setProperty('--at',(messageAt+9)+'s');
-  cue(signature.querySelector('.ink'),messageAt+9,1.05);
+  cue(signature,signatureAt,1.05);
   function highlightCode(t) {
     for (let i=0;i<code.length;i++) {
       code[i].parentElement.classList.toggle('running', t>=starts[i] && t<(starts[i+1]||8.5));
