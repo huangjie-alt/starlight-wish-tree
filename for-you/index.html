@@ -3,33 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080d20">
+  <meta name="theme-color" content="#040916">
   <meta name="robots" content="noindex">
   <meta name="description" content="把书合上一会儿，陪一头慢吞吞的鲸，游过这片星海。">
   <title>星海里的鲸 · 给我的朋友</title>
-  <link rel="stylesheet" href="./whale.css?v=1">
+  <link rel="stylesheet" href="./whale.css?v=3">
 </head>
 <body>
   <main class="night">
     <canvas id="stars" aria-hidden="true"></canvas>
     <div class="spread">
-      <div class="whale" role="img" aria-label="一头由蓝白星点组成的鲸，缓缓游过深蓝色星海">
+      <aside class="code-display" aria-label="动画执行的代码">
+        <div class="code-title"><span class="ink">whale.js</span></div>
+        <ol>
+          <li><code>aurora.flow();</code></li>
+          <li><code>stars.drift();</code></li>
+          <li><code>whale.gather();</code></li>
+          <li><code>whale.swim();</code></li>
+          <li><code>letter.write();</code></li>
+        </ol>
+      </aside>
+      <div class="whale" role="img" aria-label="极光下，一头由流动星尘组成的蓝鲸缓缓摆尾">
         <img id="whale-picture" src="./starlit-whale.webp" width="1918" height="820" alt="" fetchpriority="high">
         <canvas id="swimmer" aria-hidden="true"></canvas>
       </div>
       <article class="letter">
-        <p class="salutation">给我的朋友</p>
-        <h1>陪你游一会儿</h1>
+        <p class="salutation"><span class="ink">给我的朋友</span></p>
+        <h1><span class="ink">陪你游一会儿</span></h1>
         <div class="words">
-          <p>卡在一道题上的时候，<br>先把书合上一会儿吧。</p>
-          <p>我给你留了一片星海，<br>还有一头慢吞吞的鲸。</p>
-          <p>今天只弄懂了一小步，那也算数。<br>明天想再试，我陪你一起琢磨。</p>
-          <p>要是只想吐槽，我也爱听。</p>
+          <p><span class="ink">卡在一道题上的时候，</span><br><span class="ink">先把书合上一会儿吧。</span></p>
+          <p><span class="ink">我给你留了一片星海，</span><br><span class="ink">还有一头慢吞吞的鲸。</span></p>
+          <p><span class="ink">今天只弄懂了一小步，那也算数。</span><br><span class="ink">明天想再试，我陪你一起琢磨。</span></p>
+          <p><span class="ink">要是只想吐槽，我也爱听。</span></p>
         </div>
-        <p class="signature">你的朋友 <span aria-hidden="true">✦</span></p>
+        <p class="signature"><span class="ink">你的朋友 ✦</span></p>
       </article>
     </div>
+    <canvas id="writing" aria-hidden="true"></canvas>
   </main>
-  <script src="./whale.js?v=1"></script>
+  <script src="./flow-paths.js?v=3"></script>
+  <script src="./whale.js?v=3"></script>
 </body>
 </html>

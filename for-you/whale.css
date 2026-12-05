@@ -1,65 +1,91 @@
 @font-face {
-  font-family: "Starlight";
+  font-family: Starlight;
   src: url("../ZCOOLXiaoWei-Regular.woff2") format("woff2");
   font-display: swap;
 }
 * { box-sizing: border-box; }
-html { color-scheme: dark; background: #080d20; }
-body { margin: 0; color: #dfecff; font-family: "Starlight", "Songti SC", "SimSun", serif; }
+html { color-scheme: dark; background: #040916; }
+body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, serif; }
 .night {
-  position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; overflow: hidden;
-  display: grid; align-items: center;
-  background:
-    radial-gradient(ellipse at 26% 44%, #17294e 0%, transparent 56%),
-    radial-gradient(ellipse at 70% 102%, #182138 0%, transparent 48%),
-    linear-gradient(148deg, #0c162e, #080e20 50%, #060a18);
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; align-content: center; min-height: 100vh; min-height: 100svh;
+  background: radial-gradient(ellipse at 37% 56%, #0b1b35, transparent 62%), #040916;
 }
-#stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#stars, #writing { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; }
+#writing { z-index: 2; }
 .spread {
-  position: relative; width: 100%; max-width: 1780px; margin: auto; padding: 9vh 5vw;
-  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
-  align-items: center; gap: 5vw;
+  position: relative; width: min(100%, 1810px); margin: auto; padding: 14vh 4.5vw 5vh;
+  display: grid; grid-template-columns: minmax(0,1.78fr) minmax(0,1fr); align-items: center; gap: 3.4vw;
 }
-.whale { position: relative; width: 100%; aspect-ratio: 1.65; }
-.whale img { position: absolute; inset: 0; margin: auto; width: 92%; height: auto; }
-#swimmer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.code-display {
+  position: absolute; z-index: 1; top: max(0px,calc(50% - 31vh)); left: 4.5vw;
+  width: 15em; max-width: 35%; padding: .55em .8em .7em;
+  font: clamp(11px,.95vw,15px)/1.53 Consolas, "Lucida Console", monospace;
+  background: linear-gradient(100deg,#061220b8,transparent); color: #b2d5e3;
+  border-left: 1px solid #7fc7da47; border-radius: 2px;
+}
+.code-title { color: #dbf5ff; margin-bottom: .4em; }
+.code-display ol { margin: 0; padding: 0; list-style: none; counter-reset: line; }
+.code-display li { counter-increment: line; white-space: nowrap; }
+.code-display li::before { content: counter(line,decimal-leading-zero); display: inline-block; width: 2.2em; font-size: .84em; color: #758ea6; }
+.code-display code { font: inherit; }
+.whale { position: relative; width: 100%; aspect-ratio: 1.55; }
+.whale img { position: absolute; inset: 0; margin: auto; width: 93%; height: auto; }
+#swimmer { position: absolute; inset: 0; width: 100%; height: 100%; }
 .swimming .whale img { visibility: hidden; }
 .letter { position: relative; }
-.salutation { display: flex; align-items: center; gap: 1em; margin: 0 0 1.1rem; font-size: clamp(13px, 1.15vw, 17px); color: #abc2dc; letter-spacing: .13em; }
-.salutation::before { content: ""; width: 1.9em; height: 1px; background: #7895b7; }
-h1 { margin: 0 0 .58em; color: #eef6ff; font-size: clamp(34px, 3.5vw, 62px); font-weight: 400; line-height: 1.2; letter-spacing: .035em; }
-.words { font-size: clamp(16px, 1.3vw, 21px); line-height: 1.8; letter-spacing: .025em; }
-.words p { margin: 0 0 .62em; }
-.signature { margin: 1.35em 0 0; color: #afc7df; font-size: clamp(14px, 1.05vw, 17px); }
-.signature span { padding-left: .25em; color: #fae4aa; }
-@keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: no-preference) {
-  .swimming .salutation, .swimming h1, .swimming .words p, .swimming .signature {
-    animation: appear 1.25s var(--at, 3.6s) both ease-out;
+.salutation { margin: 0 0 1em; font-size: clamp(15px,1.17vw,19px); letter-spacing: .12em; color: #ade2e7; }
+h1 { margin: 0 0 .58em; font-size: clamp(34px,3.5vw,62px); font-weight: 400; line-height: 1.25; letter-spacing: .035em; }
+.words { font-size: clamp(16px,1.35vw,22px); line-height: 1.75; letter-spacing: .025em; }
+.words p { margin: 0 0 .64em; }
+.signature { margin: 1.3em 0 0; font-size: clamp(15px,1.1vw,18px); color: #a4dfe7; }
+.ink, .code-display code { display: inline-block; max-width: 100%; }
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .swimming :is(.ink,code) {
+    --grain: 2.1px; --deep: #8ab7d7;
+    background-image:
+      radial-gradient(ellipse at center,#ffffff 0% 25%,transparent 57%),
+      radial-gradient(ellipse at center,#c1f2ff 0% 22%,transparent 61%),
+      radial-gradient(ellipse at center,var(--deep) 0% 38%,#9fd6e950 75%,transparent 92%);
+    background-size: var(--grain) var(--grain), 3.1px 2.8px, 1.7px 2px;
+    background-clip: text; -webkit-background-clip: text; color: transparent;
   }
-  .swimming h1 { --at: 4s; }
-  .swimming .words p:nth-child(1) { --at: 5.3s; }
-  .swimming .words p:nth-child(2) { --at: 7.8s; }
-  .swimming .words p:nth-child(3) { --at: 10.6s; }
-  .swimming .words p:nth-child(4) { --at: 14s; }
-  .swimming .signature { --at: 15.4s; }
-  /* Reserve the letter's space while its foreground art is decoding. */
-  .waiting .letter { visibility: hidden; }
+  .swimming h1 .ink { --grain: 3px; --deep: #72a7c6; filter: drop-shadow(0 0 6px #80cef348); }
+  .swimming .code-display :is(.ink,code) { --grain: 1.8px; --deep: #80abb3; }
+  .swimming li.running code { filter: drop-shadow(0 0 3px #9cfff2); --deep: #caefe6; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .swimming :is(.ink, code) {
+    animation: write-in var(--duration,1.15s) var(--at,0s) linear both, ink-current 3.7s linear infinite;
+  }
+  .swimming .signature { animation: final-line 1s var(--at,15.4s) both; }
+  .swimming.asleep :is(.ink,code,.signature) { animation-play-state: paused; }
+}
+@keyframes write-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes ink-current {
+  from { background-position: 0 0,0 0,0 0; }
+  to { background-position: 16.8px -4.2px,-12.4px 5.6px,6.8px 2px; }
+}
+@keyframes final-line { from { opacity: 0; } to { opacity: 1; } }
 @media (max-aspect-ratio: 1/1) {
-  .night { background: radial-gradient(ellipse at 48% 18%, #172a4d, transparent 57%), linear-gradient(160deg,#0c162e,#080c1c 80%); }
-  .spread { max-width: 660px; grid-template-columns: 1fr; gap: 0; padding: clamp(18px, 6svh, 75px) 0 clamp(30px, 6svh, 75px); }
-  .whale { aspect-ratio: 2.05; }
-  .letter { margin: clamp(12px, 2svh, 25px) auto 0; width: min(84%, 410px); }
-  .salutation { margin-bottom: 10px; }
-  h1 { font-size: clamp(32px, 8.2vw, 48px); }
-  .words { font-size: clamp(16px, 4.4vw, 20px); }
+  .spread { max-width: 680px; grid-template-columns: 1fr; gap: 0; padding: 7svh 0 4svh; }
+  .code-display { position: relative; top: auto; left: auto; max-width: none; margin-left: 8vw; font-size: 11.5px; }
+  .whale { aspect-ratio: 2.1; }
+  .letter { width: min(84%,400px); margin: 2svh auto 0; }
+  .salutation { font-size: 15px; margin-bottom: .6em; }
+  h1 { font-size: clamp(32px,8.3vw,48px); }
+  .words { font-size: clamp(16px,4.4vw,20px); }
 }
-@media (orientation: landscape) and (max-height: 520px) {
-  .spread { padding: 14px 4vw; gap: 3vw; grid-template-columns: 1.45fr 1fr; }
+@media (orientation: landscape) and (max-height: 540px) {
+  .spread { padding: 7vh 4vw 2vh; gap: 2.5vw; grid-template-columns: minmax(0,1.58fr) minmax(0,1fr); }
+  .whale { aspect-ratio: 1.5; }
+  .code-display { top: 1vh; left: 4vw; font-size: clamp(8px,1.6vh,11px); }
   .salutation { font-size: 12px; margin-bottom: 6px; }
-  h1 { font-size: clamp(24px,4.3vh,31px); margin-bottom: 9px; }
-  .words { font-size: clamp(13px,3.4vh,16px); line-height: 1.5; }
-  .words p { margin-bottom: .42em; }
-  .signature { margin-top: .7em; font-size: 12px; }
+  h1 { font-size: clamp(23px,6.3vh,34px); margin-bottom: .4em; }
+  .words { font-size: clamp(12px,3.4vh,16px); line-height: 1.5; }
+  .words p { margin-bottom: .45em; }
+  .signature { margin-top: .8em; font-size: 12px; }
+}
+@media (forced-colors: active) {
+  .swimming :is(.ink,code) { background: none; color: CanvasText; filter: none; }
 }
