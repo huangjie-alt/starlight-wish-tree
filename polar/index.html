@@ -2,11 +2,18 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <meta name="gift-token" content="" />
+    <script>
+      const giftParams = new URLSearchParams(location.search);
+      if (giftParams.get('s') || giftParams.get('wish') || document.querySelector('meta[name="gift-token"]').content) {
+        document.documentElement.classList.add('opening-gift');
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#071524" />
     <meta name="description" content="写下祝福，点亮极光下的蓝白粒子圣诞树。" />
     <title>极夜圣诞树 · 写给你的祝福</title>
-    <link rel="stylesheet" href="../style.css?v=mobile-intro" />
+    <link rel="stylesheet" href="../style.css?v=gift-cards" />
     <link rel="stylesheet" href="./polar.css?v=mobile-intro" />
     <link rel="stylesheet" href="./title-particles.css" />
   </head>
@@ -50,11 +57,12 @@
         <div class="share-panel__card">
           <p class="eyebrow">这份星光已经写好</p>
           <h2 id="shareTitle">把圣诞树送给 TA</h2>
-          <p>对方打开链接后，点亮圣诞树就能看见你的祝福。</p>
+          <p>把链接发给朋友，打开就能看。也可以保存为一张能离线播放的 HTML 贺卡。</p>
           <label for="shareLink">专属链接</label>
           <input id="shareLink" type="text" readonly />
           <div class="share-panel__actions">
             <button class="secondary-button" id="closeShare" type="button">继续观看</button>
+            <button class="secondary-button" id="saveGift" type="button">保存 HTML 贺卡</button>
             <button class="primary-button" id="copyLink" type="button">复制链接</button>
           </div>
           <p class="share-status" id="shareStatus" role="status"></p>
@@ -65,7 +73,9 @@
     <script src="./post-model.js?v=polar-fine-sprays"></script>
     <script src="./particle-scene.js?v=polar-fine-sprays"></script>
     <script src="./canvas-scene.js?v=polar-fine-sprays"></script>
-    <script src="./app.js?v=mobile-intro"></script>
+    <script src="../wish-links.js?v=gift-cards"></script>
+    <script src="../gift-file.js?v=gift-cards"></script>
+    <script src="./app.js?v=gift-cards"></script>
     <script src="./title-particles.js"></script>
   </body>
 </html>

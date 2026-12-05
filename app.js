@@ -17,9 +17,12 @@
   const codePanel = document.getElementById('codePanel');
   const codeLines = document.getElementById('codeLines');
   const copyLink = document.getElementById('copyLink');
+  const saveGift = document.getElementById('saveGift');
   const closeShare = document.getElementById('closeShare');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const sharedWish = normalizeWish(new URLSearchParams(window.location.search).get('wish'));
+  const params = new URLSearchParams(window.location.search);
+  const giftToken = document.querySelector('meta[name="gift-token"]')?.content || params.get('s');
+  const sharedWish = normalizeWish((giftToken && window.WishLinks.decode(giftToken)) || params.get('wish'));
   const SHARE_URL = 'https://huangjie-alt.github.io/starlight-wish-tree/';
   let renderer;
   let wish = '';
@@ -95,8 +98,9 @@
   }
 
   function startWish(value) {
+    if (started) return;
     wish = normalizeWish(value);
-    if (!wish || started) return;
+    if (!wish) return;
     wishInput.blur();
     wishCaption.innerHTML = '';
     wishLineNodes = splitWishLines(wish).map(line => {
@@ -123,13 +127,13 @@
       messagePanel.classList.add('is-visible');
       wishLineNodes.forEach(line => line.classList.add('is-visible'));
       messageSign.classList.add('is-visible');
-      if (wish !== sharedWish) finishButton.hidden = false;
+      if (!sharedWish) finishButton.hidden = false;
     }
   }
 
   function buildShareLink() {
     const url = new URL(SHARE_URL);
-    url.searchParams.set('wish', wish);
+    url.searchParams.set('s', window.WishLinks.encode(wish));
     return url.href;
   }
 
@@ -147,15 +151,11 @@
       const signAt = WISH_REVEAL_AT + Math.max(0, wishLineNodes.length - 1) * SECONDS_PER_LINE + 1;
       if (time >= signAt) messageSign.classList.add('is-visible');
       const finishedAt = signAt + 1.1;
-      if (wish !== sharedWish && time >= finishedAt) finishButton.hidden = false;
+      if (!sharedWish && time >= finishedAt) finishButton.hidden = false;
     }
     requestAnimationFrame(frame);
   }
 
-  if (sharedWish) {
-    wishInput.value = sharedWish;
-    welcome.querySelector('.intro').textContent = '这份祝福送给你。可以直接点亮，也可以改写后送给朋友。';
-  }
   wishInput.addEventListener('input', () => {
     wishCount.textContent = `${[...wishInput.value].length} / 60`;
   });
@@ -168,6 +168,7 @@
     shareLink.value = buildShareLink();
     shareStatus.textContent = '';
     sharePanel.hidden = false;
+    window.WishGiftFile.prepare().catch(() => {});
     shareLink.focus();
     shareLink.select();
   });
@@ -179,6 +180,24 @@
       shareLink.focus();
       shareLink.select();
       shareStatus.textContent = '链接已选中，可使用设备的复制功能。';
+    }
+  });
+  saveGift.addEventListener('click', async () => {
+    if (saveGift.disabled) return;
+    saveGift.disabled = true;
+    shareStatus.textContent = '正在生成 HTML 贺卡…';
+    try {
+      const file = await window.WishGiftFile.save(window.WishLinks.encode(wish));
+      const download = document.createElement('a');
+      download.href = file.url;
+      download.download = file.filename;
+      download.textContent = '下载 HTML 贺卡';
+      shareStatus.textContent = '贺卡已生成。';
+      shareStatus.appendChild(download);
+    } catch {
+      shareStatus.textContent = '暂时无法生成贺卡，请重试或复制分享链接。';
+    } finally {
+      saveGift.disabled = false;
     }
   });
   closeShare.addEventListener('click', () => {
@@ -206,10 +225,14 @@
     if (!renderer?.available) renderer = new window.CanvasParticleScene(sceneCanvas);
     if (!renderer.available) throw new Error('Canvas renderer is unavailable');
     resize();
+    if (sharedWish) startWish(sharedWish);
     requestAnimationFrame(frame);
   } catch (error) {
     console.error(error);
+    welcome.hidden = false;
     welcome.querySelector('.intro').textContent = '当前浏览器无法启动粒子效果，请用最新版 Edge 或 Chrome 打开。';
     wishForm.querySelector('button').disabled = true;
+  } finally {
+    document.documentElement.classList.remove('opening-gift');
   }
 })();
