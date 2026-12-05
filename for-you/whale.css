@@ -11,11 +11,10 @@ body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, s
   display: grid; align-content: center; min-height: 100vh; min-height: 100svh;
   background: radial-gradient(ellipse at 37% 56%, #0b1b35, transparent 62%), #040916;
 }
-#stars, #writing { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; }
-#writing { z-index: 2; }
+#stars { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; }
 .spread {
-  position: relative; width: min(100%, 1810px); margin: auto; padding: 14vh 4.5vw 5vh;
-  display: grid; grid-template-columns: minmax(0,1.78fr) minmax(0,1fr); align-items: center; gap: 3.4vw;
+  position: relative; width: min(100%, 1810px); margin: auto; padding: 10vh 3.3vw 3vh 1.4vw;
+  display: grid; grid-template-columns: minmax(0,2.72fr) minmax(260px,1fr); align-items: center; gap: 2.4vw;
 }
 .code-display {
   position: absolute; z-index: 1; top: max(0px,calc(50% - 31vh)); left: 4.5vw;
@@ -29,8 +28,8 @@ body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, s
 .code-display li { counter-increment: line; white-space: nowrap; }
 .code-display li::before { content: counter(line,decimal-leading-zero); display: inline-block; width: 2.2em; font-size: .84em; color: #758ea6; }
 .code-display code { font: inherit; }
-.whale { position: relative; width: 100%; aspect-ratio: 1.55; }
-.whale img { position: absolute; inset: 0; margin: auto; width: 93%; height: auto; }
+.whale { position: relative; width: 100%; aspect-ratio: 1.56; }
+.whale img { position: absolute; inset: 0; margin: auto; width: 98%; height: auto; }
 #swimmer { position: absolute; inset: 0; width: 100%; height: 100%; }
 .swimming .whale img { visibility: hidden; }
 .letter { position: relative; }
@@ -40,45 +39,28 @@ h1 { margin: 0 0 .58em; font-size: clamp(34px,3.5vw,62px); font-weight: 400; lin
 .words p { margin: 0 0 .64em; }
 .signature { margin: 1.3em 0 0; font-size: clamp(15px,1.1vw,18px); color: #a4dfe7; }
 .ink, .code-display code { display: inline-block; max-width: 100%; }
-@supports (background-clip: text) or (-webkit-background-clip: text) {
-  .swimming :is(.ink,code) {
-    --grain: 2.1px; --deep: #8ab7d7;
-    background-image:
-      radial-gradient(ellipse at center,#ffffff 0% 25%,transparent 57%),
-      radial-gradient(ellipse at center,#c1f2ff 0% 22%,transparent 61%),
-      radial-gradient(ellipse at center,var(--deep) 0% 38%,#9fd6e950 75%,transparent 92%);
-    background-size: var(--grain) var(--grain), 3.1px 2.8px, 1.7px 2px;
-    background-clip: text; -webkit-background-clip: text; color: transparent;
-  }
-  .swimming h1 .ink { --grain: 3px; --deep: #72a7c6; filter: drop-shadow(0 0 6px #80cef348); }
-  .swimming .code-display :is(.ink,code) { --grain: 1.8px; --deep: #80abb3; }
-  .swimming li.running code { filter: drop-shadow(0 0 3px #9cfff2); --deep: #caefe6; }
-}
+.code-display li.running code { color: #e4fffa; text-shadow: 0 0 5px #7bd8cf70; }
 @media (prefers-reduced-motion: no-preference) {
   .swimming :is(.ink, code) {
-    animation: write-in var(--duration,1.15s) var(--at,0s) linear both, ink-current 3.7s linear infinite;
+    animation: write-in var(--duration,1.15s) var(--at,0s) linear both;
   }
   .swimming .signature { animation: final-line 1s var(--at,15.4s) both; }
   .swimming.asleep :is(.ink,code,.signature) { animation-play-state: paused; }
 }
 @keyframes write-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes ink-current {
-  from { background-position: 0 0,0 0,0 0; }
-  to { background-position: 16.8px -4.2px,-12.4px 5.6px,6.8px 2px; }
-}
 @keyframes final-line { from { opacity: 0; } to { opacity: 1; } }
 @media (max-aspect-ratio: 1/1) {
   .spread { max-width: 680px; grid-template-columns: 1fr; gap: 0; padding: 7svh 0 4svh; }
   .code-display { position: relative; top: auto; left: auto; max-width: none; margin-left: 8vw; font-size: 11.5px; }
-  .whale { aspect-ratio: 2.1; }
+  .whale { aspect-ratio: 1.60; }
   .letter { width: min(84%,400px); margin: 2svh auto 0; }
   .salutation { font-size: 15px; margin-bottom: .6em; }
   h1 { font-size: clamp(32px,8.3vw,48px); }
   .words { font-size: clamp(16px,4.4vw,20px); }
 }
 @media (orientation: landscape) and (max-height: 540px) {
-  .spread { padding: 7vh 4vw 2vh; gap: 2.5vw; grid-template-columns: minmax(0,1.58fr) minmax(0,1fr); }
-  .whale { aspect-ratio: 1.5; }
+  .spread { padding: 4vh 2vw 1vh 1vw; gap: 2vw; grid-template-columns: minmax(0,2.13fr) minmax(205px,1fr); }
+  .whale { aspect-ratio: 1.60; }
   .code-display { top: 1vh; left: 4vw; font-size: clamp(8px,1.6vh,11px); }
   .salutation { font-size: 12px; margin-bottom: 6px; }
   h1 { font-size: clamp(23px,6.3vh,34px); margin-bottom: .4em; }
@@ -87,5 +69,5 @@ h1 { margin: 0 0 .58em; font-size: clamp(34px,3.5vw,62px); font-weight: 400; lin
   .signature { margin-top: .8em; font-size: 12px; }
 }
 @media (forced-colors: active) {
-  .swimming :is(.ink,code) { background: none; color: CanvasText; filter: none; }
+  .code-display li.running code { color: CanvasText; text-shadow: none; }
 }

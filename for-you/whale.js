@@ -16,8 +16,8 @@
     const canvas = document.getElementById(id);
     return {canvas, ctx:canvas.getContext('2d'), w:0, h:0, dpr:1};
   }
-  const sky = layer('stars'), sea = layer('swimmer'), writing = layer('writing');
-  if (!sky.ctx || !sea.ctx || !writing.ctx || typeof WHALE_ROUTES === 'undefined') return;
+  const sky = layer('stars'), sea = layer('swimmer');
+  if (!sky.ctx || !sea.ctx || typeof WHALE_ROUTES === 'undefined') return;
   function fit(l) {
     const rect = l.canvas.getBoundingClientRect();
     l.w = rect.width; l.h = rect.height; l.dpr = Math.min(2,devicePixelRatio || 1);
@@ -79,48 +79,130 @@
     for (let i=2;i<points.length;i+=2) length += Math.hypot(points[i]-points[i-2],points[i+1]-points[i-1]);
     return {kind,points,last:points.length/2-1,length,speed:(kind===2?15:8)*(0.8+random()*.75),phase:random()};
   });
-  const palette = ['#3979a2','#5596be','#78bdd9','#a5dfea','#dcf5ff','#fff8e9'];
+  const palette = ['#31549b','#507aba','#8cb9fa','#bcdcff','#e0f3ff','#fffcf2'];
   // Travelling groups of points describe long, legible currents across the flank.
   const ribbons = paths.filter(r=>r.kind===2 && r.length>210).filter((_,i)=>i%4===1);
   const lanes = palette.map(()=>[]), dust = palette.map(()=>[]);
   paths.forEach((route,index)=>{
-    const n = Math.ceil(route.length*(route.kind===2 ? .24 : .48));
+    const n = Math.ceil(route.length*(route.kind===2 ? .55 : .87));
     for (let j=0;j<n;j++) {
       const tone = random();
       const color = tone<.41 ? 0 : tone<.66 ? 1 : tone<.84 ? 2 : tone<.96 ? 3 : 4;
       lanes[color].push({route,index,st:(j+random())/n,off:random()-.5,w:random(),phase:random()*TAU});
     }
   });
-  // Retain the eye, jaw pleats and fin details as individual, moving motes.
-  // The illustration is sampled here once. The live whale is drawn point by point.
+  // The fine surface stars and the larger moving lights have different jobs.
+  // Preserve contrast in the throat grooves and in the narrow gap around the near fin.
+  let skin=null;
+  const jewels=[];
   function sampleDetails() {
-    const c = document.createElement('canvas'); c.width=640; c.height=274;
-    const ctx = c.getContext('2d',{willReadFrequently:true});
-    ctx.drawImage(picture,0,0,640,274);
-    const pixels=ctx.getImageData(0,0,640,274).data;
-    for(let i=0;i<640*274;i++) {
-      const p=i*4, alpha=pixels[p+3]/255, light=(pixels[p]*.22+pixels[p+1]*.6+pixels[p+2]*.18)/255;
-      if (random()>alpha*alpha*(.017+.74*light*light)) continue;
-      const k=Math.min(5,Math.floor(light*5.7+random()*.65));
-      dust[k].push({x:i%640+random(),y:Math.floor(i/640)+random(),p:random()*TAU,s:random(),a:light});
+    const material=document.createElement('canvas');
+    const width=1280, height=548;
+    material.width=width; material.height=height;
+    const ctx=material.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(picture,0,0,width,height);
+    const image=ctx.getImageData(0,0,width,height), pixels=image.data;
+    for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
+      const p=(y*width+x)*4, alpha=pixels[p+3]/255;
+      if(alpha<.025) { pixels[p+3]=0; continue; }
+      const light=(pixels[p]*.23+pixels[p+1]*.59+pixels[p+2]*.18)/255;
+      // A deep indigo midtone gives the silver lip, grooves and fluke edges definition.
+      const silver=255*Math.pow(light,1.18);
+      pixels[p]=4+.84*silver;
+      pixels[p+1]=12+.96*silver;
+      pixels[p+2]=33+1.20*silver;
+      if(random()<alpha*alpha*(.011+.17*light*light)) {
+        const tone=Math.min(5,Math.floor(light*5.4+random()*.65));
+        dust[tone].push({x:x/2,y:y/2,p:random()*TAU,s:random(),a:light});
+      }
+      if(light>.55 && random()<.018 && alpha>.75) {
+        jewels.push({x:x/2,y:y/2,phase:random()*TAU,size:.55+random()*.85,type:Math.floor(random()*5)});
+      }
+    }
+    ctx.putImageData(image,0,0);
+    skin=material;
+  }
+
+  const wake = Array.from({length:720},()=>[random(),random(),random(),random()]);
+  const displacement=new Float32Array(641), thickness=new Float32Array(641);
+  function pose(t) {
+    // A travelling stroke starts at the spine. The flukes follow the peduncle
+    // and tilt through the turn, with the head staying nearly level.
+    const beat=t*1.63;
+    for(let x=0;x<=640;x++) {
+      const u=smooth((x-227)/388);
+      const wave=Math.sin(beat-1.12*u);
+      thickness[x]=1+u*u*(.145*Math.cos(beat-1.12*u)-.04);
+      displacement[x]=u*(94*wave+5*Math.sin(beat*2-1.6*u))-(thickness[x]-1)*77;
     }
   }
-  const wake = Array.from({length:480},()=>[random(),random(),random(),random()]);
-  let tailBend = 0;
   function bend(x,y) {
-    const f=clamp((x-322)/314);
-    return f*f*tailBend + Math.max(0,y-180)*.032*Math.sin(tailBend*.065);
+    const k=Math.max(0,Math.min(640,x|0));
+    return displacement[k]+(thickness[k]-1)*y;
+  }
+  function paintSkin(ctx,formation) {
+    if(!skin || formation<=0) return;
+    // Apply the same spine deformation as the live dust to the fine, dense surface.
+    for(let x=0;x<640;x+=5) {
+      const reveal=smooth((formation*1.38-x/640*.32)/.92);
+      if(!reveal) continue;
+      const slope=(bend(x+5,95)-bend(x,95))/5;
+      ctx.save();
+      ctx.globalAlpha=reveal;
+      ctx.transform(1,slope,0,thickness[x],x,displacement[x]);
+      const width=Math.min(5.20,640-x);
+      ctx.drawImage(skin,x*2,0,width*2,548,0,0,width,274);
+      ctx.restore();
+    }
+  }
+
+  // Three schools share elliptical currents at different distances from the viewer.
+  const schools=[
+    {count:5,phase:.60,speed:.27,rx:267,ry:108,cy:143,size:1.06},
+    {count:4,phase:2.9,speed:.22,rx:235,ry:126,cy:157,size:.85},
+    {count:5,phase:5.1,speed:.31,rx:285,ry:77,cy:96,size:.71}
+  ];
+  const fish=schools.flatMap((school,group)=>Array.from({length:school.count},(_,i)=>({
+    school,phase:school.phase+i*.105, row:(i%2?1:-1)*(4+i*1.6),
+    size:school.size*(.86+random()*.32), seed:random()*TAU,group
+  })));
+  function paintFish(ctx,t,front,opacity) {
+    if(opacity<=0) return;
+    for(const f of fish) {
+      const s=f.school, a=t*s.speed+f.phase;
+      const depth=Math.sin(a);
+      if((depth>=0)!==front) continue;
+      const course=a+f.seed, wiggle=Math.sin(t*7.4+f.seed);
+      const x=315+s.rx*Math.cos(a)+Math.cos(course)*5;
+      const y=s.cy+s.ry*depth+f.row+3*Math.sin(course+t*1.2);
+      const dx=-s.rx*Math.sin(a),dy=s.ry*Math.cos(a);
+      const angle=Math.atan2(dy,dx);
+      const size=f.size*(1+.22*depth);
+      ctx.save(); ctx.translate(x,y); ctx.rotate(angle);
+      ctx.scale(size,Math.cos(angle)<0?-size:size);
+      ctx.globalAlpha=opacity*(.66+.27*depth);
+      ctx.fillStyle=front?'#93ccf1':'#6a98c4';
+      ctx.beginPath(); ctx.moveTo(7,0);
+      ctx.quadraticCurveTo(2,-4.1,-5,-.7); ctx.lineTo(-10,-3.4+wiggle*1.4);
+      ctx.lineTo(-8,wiggle*.85); ctx.lineTo(-10,3.5+wiggle*.9); ctx.lineTo(-5,.7);
+      ctx.quadraticCurveTo(1,3.5,7,0); ctx.fill();
+      ctx.fillStyle=front?'#d9e9ff':'#8caddd';
+      ctx.beginPath(); ctx.moveTo(-2,-1.2); ctx.lineTo(-3.4,-4.2); ctx.lineTo(1.4,-2); ctx.fill();
+      ctx.fillRect(-2,-.65,5,.62);
+      ctx.fillStyle='#223549'; ctx.fillRect(3.8,-.95,1.05,.98);
+      ctx.restore();
+    }
   }
   function paintWhale(t) {
     const {ctx,w,h}=sea;
     ctx.clearRect(0,0,w,h);
-    const scale=Math.min(w/685,h/330);
+    // Keep room above the head for the upstroke and below the belly for the school.
+    const scale=Math.min(w/644,h/414);
     if(!scale) return;
-    const rise = Math.sin(t*.36)*2;
-    const offsetX=(w-640*scale)/2+Math.sin(t*.21)*3*scale;
-    const offsetY=(h-274*scale)*.53+rise*scale;
+    const offsetX=(w-640*scale)/2+Math.sin(t*.28)*1.7*scale;
+    const offsetY=(h-414*scale)/2+(111+Math.sin(t*.45)*3)*scale;
     ctx.save(); ctx.translate(offsetX,offsetY); ctx.scale(scale,scale);
-    tailBend=12*Math.sin(.73*t)+4*Math.sin(1.03*t);
+    pose(t);
     // An open current enters on the left, threads the body and leaves the tail.
     const wakeOpacity=.36+.23*(1-smooth(t/7));
     ctx.fillStyle='#80cee6'; ctx.globalAlpha=wakeOpacity;
@@ -133,11 +215,14 @@
       ctx.fillRect(x,y,spot,spot*.8);
     }
     const formation=smooth(t/6);
+    const schoolOpacity=smooth((t-.6)/3);
+    paintFish(ctx,t,false,schoolOpacity);
+    paintSkin(ctx,smooth((t-1.45)/4.6));
     const stream=1-formation;
     for(const route of paths) route.shift=route.phase+t*route.speed/route.length;
     for(let color=0;color<lanes.length;color++){
       ctx.fillStyle=palette[color];
-      ctx.globalAlpha=(color<2?.67:.94)*(.45+.55*formation);
+      ctx.globalAlpha=(skin ? .26+color*.028 : .74)*(.60+.40*formation);
       for(const m of lanes[color]){
         const r=m.route, u=fract(m.st+r.shift);
         const v=u*r.last, k=Math.floor(v)*2, f=v%1;
@@ -152,19 +237,19 @@
           y+=delay*(drift+47*Math.sin(x*.014+t*1.4+m.index%6));
         }
         const glint=Math.cos(u*17.5-t*1.9+r.phase*6);
-        const size=(.65+color*.13+m.w*.37)*(glint>.85?1.35:1);
+        const size=(.39+color*.080+m.w*.30)*(glint>.85?1.38:1);
         ctx.fillRect(x,y,size,size*.81);
         if (color>=3 && glint>.75 && r.kind===2) {
           const dx=r.points[k+2]-r.points[k],dy=r.points[k+3]-r.points[k+1];
           ctx.fillRect(x-dx*.55,y-dy*.55,size*.64,size*.55);
         }
       }
-      ctx.globalAlpha=.93*smooth((t-1.6)/4);
+      ctx.globalAlpha=(.25+.057*color)*smooth((t-1.6)/4);
       if(ctx.globalAlpha>.003) for(const m of dust[color]) {
         const drift=Math.sin(t*(.85+.28*m.s)+m.p)*(1.3+(1-m.a)*2.7);
         const x=m.x+drift;
         const y=m.y+drift*.28*Math.sin(m.x*.011)+bend(x,m.y)+(1-formation)*34*Math.sin(m.p+t);
-        const size=.57+m.a*.93+m.s*.38;
+        const size=.35+m.a*.70+m.s*.32;
         ctx.fillRect(x,y,size,size);
       }
     }
@@ -187,19 +272,18 @@
         }
       }
     }
-    // Preserve the small eye as a moving constellation above the throat pleats.
+    // Keep one catchlight on the eye. Trace its socket if the detailed art is unavailable.
     const eyeX=201, eyeY=126+bend(201,126);
-    ctx.globalCompositeOperation='source-over';
-    ctx.fillStyle='#031020'; ctx.globalAlpha=formation*.88;
-    ctx.beginPath(); ctx.ellipse(eyeX,eyeY,7.6,4.7,-.075,0,TAU); ctx.fill();
-    ctx.globalCompositeOperation='lighter';
-    ctx.fillStyle='#c0f1ff';
-    for(let j=0;j<32;j++) {
-      const a=TAU*fract(j/32+t*.10), x=eyeX+8.9*Math.cos(a),y=eyeY+4.4*Math.sin(a);
-      ctx.globalAlpha=formation*(.25+.6*Math.max(0,-Math.sin(a)));
-      ctx.fillRect(x,y,1.24,1.0);
+    if(!skin) {
+      ctx.globalCompositeOperation='source-over';
+      ctx.fillStyle='#031020'; ctx.globalAlpha=formation*.9;
+      ctx.beginPath(); ctx.ellipse(eyeX,eyeY,6.1,3.8,-.075,0,TAU); ctx.fill();
+      ctx.globalCompositeOperation='lighter';
+      ctx.strokeStyle='#99ccf2'; ctx.lineWidth=.65;
+      ctx.beginPath(); ctx.ellipse(eyeX,eyeY,7.3,4.2,-.075,Math.PI,TAU); ctx.stroke();
     }
-    ctx.globalAlpha=formation*.91; ctx.drawImage(ice,eyeX-3,eyeY-3.4,5.6,5.6);
+    ctx.globalAlpha=formation*.7;
+    ctx.drawImage(ice,eyeX-3,eyeY-2.5,4.3,4.3);
     for(let i=1;i<paths.length;i+=3) {
       const r=paths[i],u=fract(r.shift*1.18+i*.43),v=u*r.last,k=Math.floor(v)*2,f=v%1;
       const x=r.points[k]+(r.points[k+2]-r.points[k])*f;
@@ -208,14 +292,36 @@
       ctx.globalAlpha=.52*formation;
       ctx.drawImage(ice,x-d/2,y-d/2,d,d);
     }
+    renderJewels(ctx,t,formation);
+    ctx.globalCompositeOperation='source-over';
+    paintFish(ctx,t,true,schoolOpacity);
     ctx.restore();
   }
 
-  const cues = [];
+  function renderJewels(ctx,t,formation) {
+    if(formation<=0) return;
+    ctx.fillStyle='#e1edff';
+    for(const g of jewels) {
+      const pulse=.5+.5*Math.cos(t*1.8+g.phase);
+      const x=g.x+.35*Math.sin(t+g.phase),y=g.y+bend(x,g.y);
+      const r=g.size*(.58+.67*pulse);
+      ctx.globalAlpha=formation*(.32+.62*pulse);
+      if(g.type===0) {
+        ctx.fillRect(x-r*2.3,y-.32,r*4.6,.64);
+        ctx.fillRect(x-.34,y-r*2.8,.68,r*5.6);
+      } else if(g.type===1) {
+        ctx.beginPath(); ctx.moveTo(x,y-r*1.6); ctx.lineTo(x+r,y);
+        ctx.lineTo(x,y+r*1.6); ctx.lineTo(x-r,y); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill();
+      }
+      if(g.type<=1 && pulse>.74) ctx.drawImage(ice,x-4*r,y-4*r,8*r,8*r);
+    }
+  }
+
   function cue(element,start,duration=1.15) {
     element.style.setProperty('--at',start+'s');
     element.style.setProperty('--duration',duration+'s');
-    cues.push({element,start,duration});
   }
   cue(document.querySelector('.code-title .ink'),0,.6);
   const code=[...document.querySelectorAll('li code')];
@@ -225,39 +331,13 @@
   cue(document.querySelector('h1 .ink'),7.05,1.55);
   document.querySelectorAll('.words .ink').forEach((e,i)=>cue(e,8.65+i*.90,1.18));
   cue(document.querySelector('.signature .ink'),15.4,1.05);
-  const sparks=Array.from({length:55},()=>[random(),random(),random(),random()]);
-  function locateText() {
-    const origin=writing.canvas.getBoundingClientRect();
-    for(const c of cues) {
-      const r=c.element.getBoundingClientRect();
-      c.box={x:r.left-origin.left,y:r.top-origin.top,w:r.width,h:r.height};
-    }
-  }
-  function paintWriting(t) {
-    const {ctx,w,h}=writing;
-    ctx.clearRect(0,0,w,h);
-    for(let i=0;i<code.length;i++) {
+  function highlightCode(t) {
+    for (let i=0;i<code.length;i++) {
       code[i].parentElement.classList.toggle('running', t>=starts[i] && t<(starts[i+1]||8.5));
     }
-    if (motion.matches) return;
-    for(const c of cues) {
-      const u=(t-c.start)/c.duration;
-      if(u<0 || u>1.15) continue;
-      const b=c.box, x=b.x+b.w*clamp(u), opacity=smooth(u*9)*smooth((1.15-u)*5);
-      ctx.fillStyle='#c0eeff';
-      for(const [p,a,bias,s] of sparks) {
-        const flight=fract(p-t*(.65+s*.31));
-        ctx.globalAlpha=opacity*(1-flight)*(.25+.62*s);
-        const xx=x+flight*(6+22*s)-1.3;
-        const yy=b.y+b.h*(.18+.65*bias)+Math.sin(flight*3.9+a*TAU)*flight*9;
-        const size=.55+.72*s;
-        ctx.fillRect(xx,yy,size,size);
-      }
-    }
-    ctx.globalAlpha=1;
   }
   let elapsed=0,previous=null,request=0,ready=false,resizeRequest=0;
-  function paint(t) { paintSky(t); paintWhale(t); paintWriting(t); }
+  function paint(t) { paintSky(t); paintWhale(t); highlightCode(t); }
   function frame(now) {
     request=0;
     if(previous!==null && now-previous<1000/32) { request=requestAnimationFrame(frame); return; }
@@ -274,7 +354,7 @@
     request=requestAnimationFrame(frame);
   }
   function resize() {
-    [sky,sea,writing].forEach(fit); locateText();
+    [sky,sea].forEach(fit);
     if(ready) paint(motion.matches?22:elapsed);
   }
   function queueResize() {
