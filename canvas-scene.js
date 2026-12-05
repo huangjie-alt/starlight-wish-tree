@@ -1,509 +1,248 @@
-/* Canvas fallback for the fixed-camera pink particle Christmas tree. */
+/* Canvas rendering of 凌霄's 粉色圣诞树代码, using the same point set as WebGL.
+   https://www.douyin.com/article/7712465091505306746 */
 (() => {
   'use strict';
 
-  const TAU = Math.PI * 2;
-  const CAMERA = 7.5;
-  const PITCH = .13;
-  const PC = Math.cos(PITCH);
-  const PS = Math.sin(PITCH);
-  const COLORS = ['#ff6fb5', '#ff8fc8', '#ffacda', '#ffc9e6', '#ffe5f2', '#fff8fc'];
-  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-  const mix = (a, b, t) => a + (b - a) * t;
-  const ease = (a, b, x) => {
-    const t = clamp((x - a) / (b - a));
-    return t * t * (3 - 2 * t);
-  };
-
-  function randomSource(seed) {
-    let state = seed >>> 0;
-    return () => {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-      return state / 4294967296;
-    };
-  }
-
-  function makeSprite(color) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 48;
-    const ctx = canvas.getContext('2d');
-    const glow = ctx.createRadialGradient(24, 24, 0, 24, 24, 24);
-    glow.addColorStop(0, '#ffffff');
-    glow.addColorStop(.1, color);
-    glow.addColorStop(.35, color + 'a0');
-    glow.addColorStop(1, color + '00');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, 48, 48);
-    return canvas;
-  }
-
-  function linePath(u, out) {
-    const a = u * TAU * 2.35 + .25;
-    const r = .42 * (1 - u) + .04;
-    out.x = -3.5 * (1 - u) + Math.cos(a) * r;
-    out.y = -1.60 + 3.48 * u;
-    out.z = Math.sin(a) * r;
-    return out;
-  }
-
-  function heartPoint(a, scale) {
-    const s = Math.sin(a);
-    return {
-      x: 16 * s * s * s * scale,
-      y: (13 * Math.cos(a) - 5 * Math.cos(2 * a) -
-        2 * Math.cos(3 * a) - Math.cos(4 * a)) * scale
-    };
-  }
-
-  function makeParticles(compact) {
-    const rand = randomSource(0x51a7c2026);
-    const range = (a, b) => a + (b - a) * rand();
-    const tree = [], disc = [], ribbon = [], gift = [], heart = [], snow = [], sparks = [];
-    const addTree = (x, y, z, core, edge) => {
-      const hue = rand();
-      const tint = core ? (hue < .7 ? 4 : 5) :
-        edge ? (hue < .22 ? 0 : hue < .50 ? 1 : hue < .78 ? 2 :
-          hue < .94 ? 3 : 4) :
-          (hue < .23 ? 1 : hue < .58 ? 2 : hue < .85 ? 3 : 4);
-      const a = range(0, TAU);
-      const r = Math.sqrt(rand()) * 1.84;
-      tree.push({ x, y, z, h: clamp((y + 1.67) / 3.76),
-        sx: Math.cos(a) * r, sz: Math.sin(a) * r,
-        tint, core, edge, seed: rand(), phase: range(0, TAU),
-        size: core ? range(.65, 1.55) : edge ? range(.85, 2.1) : range(.65, 1.65),
-        flare: rand() < (edge ? .045 : .012) });
-    };
-
-    // Seven porous, scalloped skirts; the inner flecks are denser and nearly white.
-    const branches = compact ? 12 : 18;
-    const leaves = compact ? 24 : 40;
-    for (let tier = 0; tier < 7; tier++) {
-      const y0 = -1.59 + tier * .51;
-      const outer = 1.56 * Math.pow(1 - tier / 7.35, .88);
-      for (let sub = 0; sub < 2; sub++) {
-        for (let branch = 0; branch < branches; branch++) {
-          const bearing = branch / branches * TAU + tier * 2.399 + sub * .14;
-          for (let leaf = 0; leaf < leaves; leaf++) {
-            const along = Math.pow(rand(), .69);
-            const a = bearing + range(-.11, .11) + along * .13;
-            const r = outer * (.22 + along * .78) * (1 - sub * .12) *
-              (1 + .045 * Math.sin(a * branches + tier));
-            const y = y0 + (.53 - sub * .11) * Math.pow(1 - along, .78) +
-              range(-.045, .045);
-            addTree(Math.cos(a) * r, y, Math.sin(a) * r,
-              r < outer * .48, along > .8);
-          }
-        }
-      }
-      for (let i = 0, n = compact ? 120 : 230; i < n; i++) {
-        const a = range(0, TAU), r = outer * range(.84, 1.04);
-        addTree(Math.cos(a) * r, y0 + range(-.07, .09),
-          Math.sin(a) * r, false, true);
-      }
-    }
-    for (let i = 0, n = compact ? 2000 : 5200; i < n; i++) {
-      const tier = Math.floor(rand() * 7);
-      const outer = 1.56 * Math.pow(1 - tier / 7.35, .88);
-      const a = range(0, TAU), r = outer * Math.sqrt(rand()) * .64;
-      addTree(Math.cos(a) * r, -1.59 + tier * .51 + range(.08, .45),
-        Math.sin(a) * r, true, false);
-    }
-
-    // A line of light breaks into a low, slow-turning dust disc.
-    for (let i = 0, n = compact ? 850 : 2200; i < n; i++) {
-      const a = range(0, TAU), r = Math.sqrt(rand()) * 2.1;
-      disc.push({ r, a, y: -1.77 + range(-.035, .035),
-        source: rand(), seed: rand(), size: range(.55, 1.75),
-        tint: rand() < .28 ? 3 : rand() < .53 ? 1 : 2,
-        flare: rand() < .018 });
-    }
-
-    // Three neighboring filaments read as one spiraling ribbon.
-    for (let filament = 0; filament < 3; filament++) {
-      for (let i = 0, n = compact ? 380 : 930; i < n; i++) {
-        const f = (i + rand() * .65) / n;
-        const a = f * TAU * 5.75 + (filament - 1) * .058;
-        const r = (1.56 * Math.pow(1 - f, .88) + .025) *
-          (1 + .055 * Math.sin(f * TAU * 7));
-        ribbon.push({ x: Math.cos(a) * r, y: -1.59 + f * 3.59,
-          z: Math.sin(a) * r, f, seed: rand(), phase: a,
-          tint: filament === 1 ? 4 : filament === 0 ? 2 : 3,
-          size: filament === 1 ? range(1, 2.45) : range(.75, 1.8),
-          flare: rand() < .055 });
-      }
-    }
-
-    // Small particle heart above the tip.
-    for (let i = 0, n = compact ? 180 : 340; i < n; i++) {
-      const p = heartPoint(i / n * TAU, .014);
-      heart.push({ x: p.x, y: 2.18 + p.y, seed: rand(),
-        size: range(.9, 2.2), tint: rand() < .65 ? 4 : 5,
-        flare: rand() < .06 });
-    }
-    for (let i = 0, n = compact ? 65 : 130; i < n; i++) {
-      const p = heartPoint(range(0, TAU), Math.sqrt(rand()) * .012);
-      heart.push({ x: p.x, y: 2.18 + p.y, seed: rand(),
-        size: range(.65, 1.6), tint: rand() < .5 ? 2 : 4, flare: false });
-    }
-
-    // Point-made present, with crossed ribbons and two bow loops.
-    const edge = (a, b, n, tint = 2) => {
-      for (let i = 0; i <= n; i++) {
-        const u = i / n;
-        gift.push({ x: mix(a[0], b[0], u), y: mix(a[1], b[1], u),
-          z: mix(a[2], b[2], u), tint, seed: rand(),
-          size: range(.8, 1.8), flare: rand() < .035 });
-      }
-    };
-    const l = -.19, r = .19, bottom = -1.98, top = -1.68, near = .17, far = -.14;
-    for (const z of [near, far]) {
-      edge([l, bottom, z], [r, bottom, z], 42);
-      edge([l, top, z], [r, top, z], 42, 4);
-      edge([l, bottom, z], [l, top, z], 30);
-      edge([r, bottom, z], [r, top, z], 30);
-    }
-    for (const x of [l, r]) {
-      edge([x, bottom, far], [x, bottom, near], 25);
-      edge([x, top, far], [x, top, near], 25, 4);
-    }
-    edge([0, bottom, near + .014], [0, top, near + .014], 42, 5);
-    edge([l, top, near + .015], [r, top, near + .015], 40, 5);
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 70; i++) {
-        const a = i / 70 * TAU;
-        gift.push({ x: side * (.075 + .075 * Math.cos(a)),
-          y: top + .06 + .06 * Math.sin(a), z: near + .02,
-          tint: 4, seed: rand(), size: range(.75, 1.7), flare: false });
-      }
-    }
-    for (let i = 0, n = compact ? 100 : 220; i < n; i++) {
-      const a = range(0, TAU), radius = Math.sqrt(rand()) * .23;
-      gift.push({ x: Math.cos(a) * radius, y: range(bottom, top),
-        z: near + .015, tint: rand() < .45 ? 0 : 1,
-        seed: rand(), size: range(.55, 1.25), flare: false });
-    }
-
-    for (let i = 0, n = compact ? 110 : 210; i < n; i++) {
-      snow.push({ x: rand(), y: rand(), speed: range(.012, .039),
-        drift: range(-.004, .004), phase: range(0, TAU),
-        size: range(.45, 1.25), alpha: range(.10, .34) });
-    }
-    for (let i = 0; i < 38; i++) {
-      sparks.push({ u: range(.07, .97), size: range(2.1, 5.0) });
-    }
-    return { tree, disc, ribbon, heart, gift, snow, sparks };
-  }
+  const { HEIGHT, RADIUS, METEOR, IMPACT, build } = window.WishPostModel;
+  const cameraDistance = HEIGHT * 2.6;
+  const pitchCos = Math.cos(-0.12);
+  const pitchSin = Math.sin(-0.12);
+  const clamp = value => Math.max(0, Math.min(1, value));
+  const spin = t => t < 2 ? t * t / 4 : t - 1;
 
   class CanvasParticleScene {
     constructor(canvas) {
       this.canvas = canvas;
-      this.ctx = canvas?.getContext('2d', { alpha: false });
+      this.ctx = canvas.getContext('2d', { alpha: false });
       this.available = Boolean(this.ctx);
       this.started = false;
       this.reducedMotion = false;
       this.time = 0;
-      this.rotation = 0;
-      this.startAt = 0;
-      this.lastPaint = 0;
-      this.width = 1;
-      this.height = 1;
-      this.dpr = 1;
-      this.scale = 1;
-      this.scratch = { x: 0, y: 0, scale: 1, visible: false, front: true };
-      this.pathScratch = { x: 0, y: 0, z: 0 };
+      this.lastPaint = -Infinity;
       if (!this.available) return;
-      this.parts = makeParticles(window.innerWidth < 650 || window.innerHeight < 540);
-      this.sprites = COLORS.map(makeSprite);
-      this.resize(canvas.clientWidth || window.innerWidth,
-        canvas.clientHeight || window.innerHeight, window.devicePixelRatio || 1);
-    }
 
-    setReducedMotion(value) { this.reducedMotion = Boolean(value); this.lastPaint = 0; }
+      const { points, star, sky } = build();
+      this.points = points.map(p => ({
+        ...p, x: p.radius * Math.cos(p.angle), z: p.radius * Math.sin(p.angle)
+      }));
+      this.star = star;
+      this.sky = sky;
+      this.glow = document.createElement('canvas');
+      this.glowCtx = this.glow.getContext('2d', {alpha: false});
+      this.resize(canvas.clientWidth || 1, canvas.clientHeight || 1,
+        window.devicePixelRatio || 1);
+    }
 
     resize(width, height, dpr = 1) {
       this.width = Math.max(1, width);
       this.height = Math.max(1, height);
-      this.dpr = clamp(dpr, 1, 1.5);
-      this.scale = Math.min(this.height * .178, this.width * .12);
-      this.lastPaint = 0;
-      if (!this.available) return;
-      this.canvas.width = Math.round(this.width * this.dpr);
-      this.canvas.height = Math.round(this.height * this.dpr);
-      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      const density = Math.min(dpr, 1.65, 1600 / this.width, 1000 / this.height);
+      this.canvas.width = Math.max(1, Math.round(this.width * density));
+      this.canvas.height = Math.max(1, Math.round(this.height * density));
+      this.w = this.canvas.width;
+      this.h = this.canvas.height;
+      this.scale = this.h * 0.60 / HEIGHT;
+      this.pixelScale = this.h / 760;
+      this.image = this.ctx.createImageData(this.w, this.h);
+      this.pixels = new Uint32Array(this.image.data.buffer);
+      this.depthBuffer = new Float32Array(this.pixels.length);
+      this.glow.width = Math.max(1, Math.round(this.w / 6));
+      this.glow.height = Math.max(1, Math.round(this.h / 6));
+      this.lastPaint = -Infinity;
     }
 
-    start(nowMs) {
+    start(now = performance.now()) {
       this.started = true;
-      this.startAt = Number.isFinite(nowMs) ? nowMs : performance.now();
-      this.time = this.reducedMotion ? 16 : 0;
-      this.rotation = 0;
-      this.lastPaint = 0;
+      this.startedAt = now;
+      this.time = 0;
+      this.lastPaint = -Infinity;
+    }
+
+    setReducedMotion(value) {
+      this.reducedMotion = Boolean(value);
+      this.lastPaint = -Infinity;
     }
 
     getMetrics() {
-      return { time: this.time, progress: this.started ? ease(4.5, 11.5, this.time) : 0,
-        rotation: 0, centerX: this.width * .5, centerY: this.height * .51,
-        scale: this.scale, started: this.started };
+      return {
+        time: this.time, progress: clamp(this.time / IMPACT),
+        rotation: this.started ? spin(this.time) : 0,
+        centerX: this.width / 2, centerY: this.height / 2,
+        scale: this.height * .6 / HEIGHT, started: this.started
+      };
     }
 
-    projectInto(x, y, z, out) {
-      const viewY = y * PC - z * PS;
-      const viewZ = y * PS + z * PC;
-      const perspective = CAMERA / Math.max(1.5, CAMERA - viewZ);
-      out.x = this.width * .5 + x * this.scale * perspective;
-      out.y = this.height * .51 - viewY * this.scale * perspective;
-      out.scale = perspective;
-      out.front = z >= 0;
-      out.visible = out.x >= -40 && out.x <= this.width + 40 &&
-        out.y >= -40 && out.y <= this.height + 40;
-      return out;
+    // Reuse the projection result in the hot loop.
+    project(x, y, z) {
+      const viewZ = y * pitchSin + z * pitchCos;
+      const distance = cameraDistance + viewZ;
+      if (distance < 40) return false;
+      this.perspective = cameraDistance / distance;
+      this.depth = -viewZ;
+      this.px = this.w / 2 + x * this.scale * this.perspective;
+      this.py = this.h / 2 -
+        (y * pitchCos - z * pitchSin - HEIGHT * .42) * this.scale * this.perspective;
+      return true;
     }
 
-    project(x, y, z) { return this.projectInto(x, y, z, {}); }
+    putSquare(x, y, side, depth, color) {
+      const left = Math.floor(x - side / 2);
+      const top = Math.floor(y - side / 2);
+      const right = Math.min(this.w, left + side);
+      const bottom = Math.min(this.h, top + side);
+      for (let yy = Math.max(0, top); yy < bottom; yy++) {
+        const row = yy * this.w;
+        for (let xx = Math.max(0, left); xx < right; xx++) {
+          const index = row + xx;
+          if (depth < this.depthBuffer[index]) continue;
+          this.depthBuffer[index] = depth;
+          this.pixels[index] = color;
+        }
+      }
+    }
 
-    dot(x, y, size, tint, alpha, flare = false) {
-      if (alpha <= .003 || x < -20 || y < -20 || x > this.width + 20 || y > this.height + 20) return;
-      const ctx = this.ctx;
-      ctx.globalAlpha = clamp(alpha);
-      if (flare) {
-        const radius = Math.max(2.5, size * 3.7);
-        ctx.drawImage(this.sprites[tint], x - radius, y - radius, radius * 2, radius * 2);
+    drawSky(t) {
+      const fade = this.started ? clamp(t / .9) : .7;
+      for (const point of this.sky) {
+        const light = fade * point.alpha;
+        this.putSquare(point.x * this.w, point.y * this.h,
+          Math.max(1, Math.round(point.size * this.pixelScale)), -1e5,
+          rgba(255 * light, 220 * light, 240 * light));
+      }
+    }
+
+    drawVortex(t) {
+      const angle = spin(t);
+      const cosine = Math.cos(angle);
+      const sine = Math.sin(angle);
+      const wave = t >= IMPACT && t < IMPACT + 1.5;
+      const waveFront = (t - IMPACT) * 620;
+      for (const p of this.points) {
+        const elapsed = t - p.appear;
+        if (elapsed < 0) continue;
+        let x = p.x;
+        let y = p.y;
+        let z = p.z;
+        const left = 1 - elapsed / p.duration;
+        if (left > 0) {
+          const remaining = left ** 2.4;
+          const radius = p.radius + (20 - p.radius) * remaining;
+          const bearing = p.angle - 2 * remaining;
+          x = radius * Math.cos(bearing);
+          y -= (p.y + 4) * remaining;
+          z = radius * Math.sin(bearing);
+        }
+        if (!this.project(x * cosine + z * sine, y, -x * sine + z * cosine)) continue;
+        const near = clamp(.5 + this.depth / (2.7 * RADIUS));
+        let light = .42 + .85 * near;
+        if (wave) {
+          const delta = (waveFront - (HEIGHT - p.y)) / 68;
+          light *= 1 + 1.3 * Math.exp(-.5 * delta * delta);
+        }
+        const fresh = 153 * clamp(1 - (elapsed - p.duration) / .35);
+        const color = rgba((p.color[0] + fresh) * light, (p.color[1] + fresh) * light,
+          (p.color[2] + fresh) * light);
+        const side = p.size * (.6 + .8 * near) * this.perspective * this.pixelScale;
+        this.putSquare(this.px, this.py, Math.max(1, Math.round(side)), this.depth, color);
+      }
+    }
+
+    drawImpact(t) {
+      const age = (t - IMPACT) / 1.25;
+      if (age < 0 || age >= 1) return;
+      const radius = 60 + age * RADIUS * 6.2;
+      const light = (1 - age) ** 1.8;
+      const color = rgba(255 * light, 170 * light, 210 * light);
+      for (let i = 0; i < 200; i++) {
+        const a = i * Math.PI / 100;
+        if (this.project(radius * Math.cos(a), -2, radius * Math.sin(a))) {
+          this.putSquare(this.px, this.py, Math.max(1, Math.round(
+            (2.6 - 1.4 * age) * this.perspective * this.pixelScale)), Infinity, color);
+        }
+      }
+    }
+
+    drawTip(t) {
+      this.haloRadius = 0;
+      if (t < METEOR) return;
+      this.project(0, HEIGHT + 24, 0);
+      const tipX = this.px;
+      const tipY = this.py;
+      if (t < IMPACT) {
+        const progress = (t - METEOR) / (IMPACT - METEOR);
+        const travel = progress ** 1.35;
+        for (let i = 47; i >= 0; i--) {
+          const away = 1 - Math.max(0, travel - i * .011);
+          const brightness = 1 - i / 48;
+          const x = tipX - away * this.w * .58;
+          const y = tipY - away * this.h * .1;
+          this.putSquare(x, y, Math.max(1, Math.round((i === 0 ? 6 :
+            4.2 * brightness * (.6 + .4 * progress)) * this.pixelScale)), Infinity,
+            rgba(255 * brightness, 195 * brightness, 225 * brightness));
+        }
+        this.haloX = tipX - (1 - travel) * this.w * .58;
+        this.haloY = tipY - (1 - travel) * this.h * .1;
+        this.haloRadius = (30 + 45 * progress) * this.pixelScale;
       } else {
-        ctx.fillStyle = COLORS[tint];
-        ctx.fillRect(x, y, Math.max(.5, size), Math.max(.5, size));
+        const grow = 1 - (1 - clamp((t - IMPACT) / .45)) ** 3;
+        const radius = 40 * this.pixelScale * (.65 + .35 * grow) * (1 + .05 * Math.sin(t * 1.8));
+        const side = Math.max(1, Math.round(2 * this.pixelScale));
+        for (const p of this.star) this.putSquare(tipX + p.x * radius, tipY - p.y * radius,
+          side, Infinity, 0xffffffff);
+        this.haloX = tipX;
+        this.haloY = tipY;
+        this.haloRadius = radius * 2.2;
       }
     }
 
-    drawSnow(t) {
+    composite(t) {
       const ctx = this.ctx;
-      ctx.fillStyle = COLORS[4];
-      for (const p of this.parts.snow) {
-        const y = ((p.y + t * p.speed) % 1) * this.height;
-        const x = ((p.x + Math.sin(t * .21 + p.phase) * .004 + t * p.drift + 1) % 1) * this.width;
-        ctx.globalAlpha = p.alpha * (.78 + .22 * Math.sin(t * 1.2 + p.phase));
-        ctx.fillRect(x, y, p.size, p.size);
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    cross(x, y, radius, alpha) {
-      const ctx = this.ctx;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = COLORS[4];
-      ctx.lineWidth = .9;
-      ctx.shadowColor = COLORS[1];
-      ctx.shadowBlur = 5;
-      ctx.beginPath();
-      ctx.moveTo(x - radius, y); ctx.lineTo(x + radius, y);
-      ctx.moveTo(x, y - radius); ctx.lineTo(x, y + radius);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    drawOpeningLine(t) {
-      const progress = clamp((t - .18) / 2.58);
-      const fade = 1 - ease(2.72, 3.38, t);
-      if (progress <= 0 || fade <= .002) return;
-      const ctx = this.ctx;
-      ctx.save();
-      ctx.globalAlpha = fade * .64;
-      ctx.strokeStyle = COLORS[0];
-      ctx.lineWidth = 1.1;
-      ctx.shadowColor = COLORS[0];
-      ctx.shadowBlur = 11;
-      ctx.beginPath();
-      const steps = Math.max(2, Math.ceil(progress * 125));
-      for (let i = 0; i <= steps; i++) {
-        linePath(progress * i / steps, this.pathScratch);
-        const q = this.projectInto(this.pathScratch.x, this.pathScratch.y,
-          this.pathScratch.z, this.scratch);
-        if (i === 0) ctx.moveTo(q.x, q.y);
-        else ctx.lineTo(q.x, q.y);
-      }
-      ctx.stroke();
-      ctx.restore();
-      linePath(progress, this.pathScratch);
-      const head = this.projectInto(this.pathScratch.x, this.pathScratch.y,
-        this.pathScratch.z, this.scratch);
-      this.dot(head.x, head.y, 11, 4, fade * .98, true);
-      this.dot(head.x, head.y, 3.2, 5, fade);
-      this.cross(head.x, head.y, 8.5, fade * .75);
-      for (const spark of this.parts.sparks) {
-        const age = progress - spark.u;
-        if (age < 0 || age > .12) continue;
-        linePath(spark.u, this.pathScratch);
-        const q = this.projectInto(this.pathScratch.x, this.pathScratch.y,
-          this.pathScratch.z, this.scratch);
-        this.cross(q.x, q.y, spark.size * (1 + age * 4),
-          fade * (1 - age / .12) * .75);
-      }
-    }
-
-    drawDisc(t) {
-      const birth = ease(2.65, 4.18, t);
-      if (birth <= 0) return;
-      const ctx = this.ctx;
-      const base = this.projectInto(0, -1.78, 0, {});
-      ctx.save();
-      ctx.globalAlpha = birth * .19;
-      ctx.translate(base.x, base.y);
-      ctx.scale(1, .24);
-      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, this.scale * 2.1);
-      glow.addColorStop(0, 'rgba(255,157,206,.55)');
-      glow.addColorStop(.48, 'rgba(255,111,181,.15)');
-      glow.addColorStop(1, 'rgba(255,111,181,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(0, 0, this.scale * 2.1, 0, TAU); ctx.fill();
-      ctx.restore();
-      const linger = 1 - .50 * ease(7.6, 9.5, t);
-      for (const p of this.parts.disc) {
-        const expand = ease(2.72 + p.seed * .35, 4.15 + p.seed * .30, t);
-        linePath(p.source, this.pathScratch);
-        const a = p.a + Math.max(0, t - 3.1) * .075;
-        const x = mix(this.pathScratch.x, Math.cos(a) * p.r, expand);
-        const y = mix(this.pathScratch.y, p.y, expand);
-        const z = mix(this.pathScratch.z, Math.sin(a) * p.r, expand);
-        const q = this.projectInto(x, y, z, this.scratch);
-        this.dot(q.x, q.y, p.size * q.scale, p.tint,
-          birth * linger * expand * (.30 + .24 * (.74 + .26 * Math.sin(t * 1.5 + p.a))),
-          p.flare);
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    drawTreeHaze(t) {
-      if (t < 4.45) return;
-      const ctx = this.ctx;
-      for (let tier = 0; tier < 7; tier++) {
-        const y = -1.59 + tier * .51 + .13;
-        const outer = 1.56 * Math.pow(1 - tier / 7.35, .88);
-        const grown = ease(4.45 + tier * .43, 5.5 + tier * .43, t);
-        if (grown <= 0) continue;
-        const q = this.projectInto(0, y, 0, {});
-        const radius = outer * this.scale * 1.1;
-        ctx.save();
-        ctx.globalAlpha = grown * .17;
-        ctx.translate(q.x, q.y);
-        ctx.scale(1, .34);
-        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-        glow.addColorStop(0, 'rgba(255,228,243,.16)');
-        glow.addColorStop(.62, 'rgba(255,132,196,.09)');
-        glow.addColorStop(1, 'rgba(255,111,181,0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath(); ctx.arc(0, 0, radius, 0, TAU); ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    drawTree(t) {
-      for (const p of this.parts.tree) {
-        const at = 4.44 + p.h * 2.75 + p.seed * .56;
-        const grow = ease(at, at + .74, t);
-        if (grow <= 0) continue;
-        const a = (1 - grow) * TAU * 1.4;
-        const sx = p.sx * Math.cos(a) - p.sz * Math.sin(a);
-        const sz = p.sx * Math.sin(a) + p.sz * Math.cos(a);
-        const x = mix(sx, p.x, grow), z = mix(sz, p.z, grow);
-        const y = mix(-1.77, p.y, grow);
-        const q = this.projectInto(x, y, z, this.scratch);
-        const sparkle = Math.pow(Math.max(0,
-          Math.sin(t * (1.15 + p.seed) + p.phase)), 16);
-        const breathe = .86 + .08 * Math.sin(t * .85 + p.phase);
-        const alpha = grow * (p.core ? .62 : p.edge ? .48 : .43) *
-          (breathe + sparkle * .62);
-        this.dot(q.x, q.y, p.size * q.scale, p.tint, alpha,
-          p.flare && sparkle > .20);
-      }
-      this.ctx.globalAlpha = 1;
-    }
-
-    drawRibbon(t) {
-      if (t < 8.55) return;
-      for (const p of this.parts.ribbon) {
-        const reveal = ease(8.58 + p.f * 1.6, 8.75 + p.f * 1.6, t);
-        if (reveal <= 0) continue;
-        const q = this.projectInto(p.x, p.y, p.z, this.scratch);
-        const sparkle = Math.pow(Math.max(0, Math.sin(t * 2.4 + p.phase)), 13);
-        this.dot(q.x, q.y, p.size * q.scale, p.tint,
-          reveal * (.47 + sparkle * .42), p.flare && sparkle > .15);
-      }
-      this.ctx.globalAlpha = 1;
-    }
-
-    drawGift(t) {
-      const appear = ease(7.6, 9.3, t);
-      if (appear <= 0) return;
-      const ctx = this.ctx;
-      const base = this.projectInto(0, -1.94, 0, {});
-      ctx.save();
-      ctx.globalAlpha = appear * .23;
-      ctx.translate(base.x, base.y + 7);
-      ctx.scale(1, .24);
-      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, this.scale * .66);
-      glow.addColorStop(0, 'rgba(255,177,222,.57)');
-      glow.addColorStop(1, 'rgba(255,111,181,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(0, 0, this.scale * .66, 0, TAU); ctx.fill();
-      ctx.restore();
-      for (const p of this.parts.gift) {
-        const q = this.projectInto(p.x, p.y, p.z, this.scratch);
-        this.dot(q.x, q.y, p.size * q.scale, p.tint,
-          appear * (.54 + .20 * Math.sin(t * 1.1 + p.seed * 9)), p.flare);
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    drawHeart(t) {
-      const birth = ease(10.35, 11.45, t);
-      if (birth <= 0) return;
-      const ctx = this.ctx;
-      const center = this.projectInto(0, 2.18, 0, {});
-      for (const p of this.parts.heart) {
-        const reveal = ease(10.35 + p.seed * .28, 11.24 + p.seed * .25, t);
-        if (reveal <= 0) continue;
-        const q = this.projectInto(p.x * reveal, mix(1.91, p.y, reveal), 0, this.scratch);
-        this.dot(q.x, q.y, p.size * q.scale, p.tint,
-          reveal * (.55 + .16 * Math.sin(t * 1.2 + p.seed * 10)), p.flare);
-      }
-      ctx.save();
-      ctx.globalAlpha = birth * .11;
-      const glow = ctx.createRadialGradient(center.x, center.y, 0,
-        center.x, center.y, this.scale * .65);
-      glow.addColorStop(0, 'rgba(255,210,235,.65)');
-      glow.addColorStop(1, 'rgba(255,111,181,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(center.x, center.y, this.scale * .65, 0, TAU); ctx.fill();
-      ctx.restore();
-      ctx.globalAlpha = 1;
-    }
-
-    render(nowMs = performance.now()) {
-      if (!this.available) return;
-      if (this.lastPaint && (this.reducedMotion || nowMs - this.lastPaint < 30)) return;
-      this.lastPaint = nowMs;
-      if (this.started) this.time = this.reducedMotion ? 16 :
-        Math.max(0, (nowMs - this.startAt) / 1000);
-      const ctx = this.ctx;
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, this.width, this.height);
-      this.drawSnow(this.started ? this.time : nowMs * .001);
-      if (!this.started) return;
+      ctx.putImageData(this.image, 0, 0);
+      this.glowCtx.drawImage(this.canvas, 0, 0, this.glow.width, this.glow.height);
       ctx.globalCompositeOperation = 'lighter';
-      this.drawOpeningLine(this.time);
-      this.drawDisc(this.time);
-      this.drawTreeHaze(this.time);
-      this.drawTree(this.time);
-      this.drawRibbon(this.time);
-      this.drawGift(this.time);
-      this.drawHeart(this.time);
-      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = .50;
+      ctx.drawImage(this.glow, 0, 0, this.w, this.h);
       ctx.globalAlpha = 1;
+      if (this.haloRadius > 0) {
+        const x = this.haloX, y = this.haloY, r = this.haloRadius;
+        const halo = ctx.createRadialGradient(x, y, 0, x, y, r);
+        halo.addColorStop(0, 'rgba(255,174,218,.55)');
+        halo.addColorStop(.32, 'rgba(255,128,185,.15)');
+        halo.addColorStop(1, 'rgba(255,130,190,0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(x-r, y-r, 2*r, 2*r);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      if (t >= IMPACT && t < IMPACT + .32) {
+        ctx.globalAlpha = 42 / 255 * (1 - (t - IMPACT) / .32) ** 2.6;
+        ctx.fillStyle = '#ffebf5';
+        ctx.fillRect(0, 0, this.w, this.h);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    render(now = performance.now()) {
+      if (!this.available || now - this.lastPaint < 30) return;
+      if ((!this.started || this.reducedMotion) && Number.isFinite(this.lastPaint)) return;
+      this.time = this.started ? (this.reducedMotion ? 16 : Math.max(0, (now - this.startedAt) / 1000)) : 0;
+      this.lastPaint = now;
+      this.pixels.fill(0xff000000);
+      this.depthBuffer.fill(-Infinity);
+      this.drawSky(this.time);
+      if (this.started) {
+        this.drawVortex(this.time);
+        this.drawImpact(this.time);
+        this.drawTip(this.time);
+      }
+      this.composite(this.time);
     }
 
     destroy() { this.available = false; }
+  }
+
+  // Desktop and mobile browsers store ImageData RGBA bytes in little-endian words.
+  function rgba(r, g, b) {
+    return 0xff000000 | (Math.min(255, b) << 16) | (Math.min(255, g) << 8) | Math.min(255, r);
   }
 
   window.CanvasParticleScene = CanvasParticleScene;

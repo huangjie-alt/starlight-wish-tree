@@ -1,0 +1,118 @@
+// Browser adaptation of 凌霄's particle geometry in《粉色圣诞树代码》.
+// Source: https://www.douyin.com/article/7712465091505306746
+(() => {
+  "use strict";
+
+  const HEIGHT = 420;
+  const RADIUS = 172;
+  const TURNS = 5.4;
+  const TIERS = 7;
+  const STRANDS = 3;
+  const SAMPLES = 640;
+  const VORTEX = 0.45;
+  const VORTEX_DURATION = 1.75;
+  const TAU = 2 * Math.PI;
+  const pale = [[255, 230, 240], [255, 205, 225], [255, 175, 205], [255, 145, 185]];
+  const pink = [[255, 180, 210], [255, 150, 190], [255, 120, 170], [235, 90, 145], [215, 60, 120]];
+
+  function build(seed = 0x4e6f656c) {
+    let state = seed >>> 0;
+    function random() {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    }
+    const between = (low, high) => low + (high - low) * random();
+    const pick = values => values[Math.floor(random() * values.length)];
+    function shade(palette, weights, offset = 0) {
+      let sample = random();
+      for (let i = 0; i < weights.length - 1; ++i) {
+        sample -= weights[i];
+        if (sample < 0) return palette[offset + i];
+      }
+      return palette[offset + weights.length - 1];
+    }
+    const outerWeights = [0.42, 0.34, 0.24];
+    const innerWeights = [0.4, 0.36, 0.24];
+    const dustWeights = [0.4, 0.38, 0.22];
+    const floorWeights = [0.3, 0.3, 0.2, 0.12, 0.08];
+    const ringWeights = [0.32, 0.3, 0.24, 0.14];
+    const points = [];
+    function add(radius, angle, y, size, color, appear, duration) {
+      points.push({radius, angle, y, size, color, appear, duration});
+    }
+    const profile = h => RADIUS * (1 - h) ** 1.05;
+
+    for (let strand = 0; strand < STRANDS; ++strand) {
+      const phase = strand * TAU / STRANDS;
+      for (let i = 0; i < SAMPLES; ++i) {
+        const h = i / (SAMPLES - 1);
+        const radius = profile(h) * (1 + 0.14 * Math.sin(h * TURNS * TIERS * 0.9));
+        const angle = phase + h * TURNS * TAU;
+        const appear = VORTEX + between(0, 0.55);
+        const duration = VORTEX_DURATION * between(0.85, 1.15);
+        add(radius, angle, h * HEIGHT, pick([1.3, 1.7, 2.1]),
+          shade(pale, outerWeights), appear, duration);
+        add(radius * 0.9, angle, h * HEIGHT, pick([1.2, 1.5, 1.9]),
+          shade(pale, innerWeights, 1), appear, duration);
+      }
+    }
+
+    for (let i = 0; i < 4000; ++i) {
+      const h = random() ** 0.8;
+      add(profile(h) * between(0.55, 1.02), random() * TAU, h * HEIGHT,
+        pick([1.2, 1.6]), shade(pale, dustWeights, 1), VORTEX + between(0, 0.7),
+        VORTEX_DURATION * between(0.85, 1.2));
+    }
+
+    const floorRadius = RADIUS * 3.6;
+    for (let i = 0; i < 2200; ++i) {
+      const radius = random() ** 0.45 * floorRadius;
+      add(radius, random() * TAU, -2, pick([1.2, 1.6]), shade(pink, floorWeights),
+        0.15 + radius / floorRadius * 0.65, 1);
+    }
+    for (let ring = 0; ring < 16; ++ring) {
+      const radius = RADIUS * (0.55 + ring * 0.21);
+      const count = 110 + 34 * ring;
+      const appear = 0.18 + radius / floorRadius * 0.7;
+      for (let i = 0; i < count; ++i) {
+        add(radius + between(-1.5, 1.5), i / count * TAU + ring * 0.42, -2,
+          pick([1.2, 1.6]), shade(pink, ringWeights), appear + between(-0.06, 0.06), 1.15);
+      }
+    }
+
+    // A ten-vertex outline and uniform samples across its ten equal-area center triangles.
+    const corners = Array.from({length: 10}, (_, i) => {
+      const angle = Math.PI / 2 + i * Math.PI / 5;
+      const radius = i % 2 ? 0.42 : 1;
+      return {x: Math.cos(angle) * radius, y: Math.sin(angle) * radius};
+    });
+    const star = [];
+    for (let i = 0; i < corners.length; ++i) {
+      const a = corners[i];
+      const b = corners[(i + 1) % corners.length];
+      for (let j = 0; j < 9; ++j) {
+        star.push({x: a.x + (b.x - a.x) * j / 9, y: a.y + (b.y - a.y) * j / 9});
+      }
+    }
+    for (let i = 0; i < 260; ++i) {
+      const sector = Math.floor(random() * corners.length);
+      const a = corners[sector];
+      const b = corners[(sector + 1) % corners.length];
+      const distance = Math.sqrt(random());
+      const along = random();
+      star.push({x: distance * (a.x + (b.x - a.x) * along),
+        y: distance * (a.y + (b.y - a.y) * along)});
+    }
+    const sky = Array.from({length: 210}, () => {
+      const bright = random() < 0.14;
+      return {x: random(), y: random() * 0.92, size: bright ? pick([2, 3]) : pick([1, 1, 2]),
+        alpha: (bright ? between(180, 255) : between(60, 190)) / 255};
+    });
+    return {points, star, sky};
+  }
+
+  window.WishPostModel = Object.freeze({
+    build, HEIGHT, RADIUS, VORTEX, VORTEX_DURATION, METEOR: 2.3, IMPACT: 3.5,
+    TIP_HEIGHT: HEIGHT + 24, PULSE_SPEED: 620, PULSE_WIDTH: 68, WAVE_DURATION: 1.25, FLASH_DURATION: 0.32
+  });
+})();

@@ -27,8 +27,9 @@
   let wishLineNodes = [];
   let started = false;
   let lastCodeIndex = -1;
-  const MESSAGE_ENTER_AT = 11.9;
-  const WISH_REVEAL_AT = 13.55;
+  const { VORTEX, METEOR, IMPACT } = window.WishPostModel;
+  const MESSAGE_ENTER_AT = IMPACT + .65;
+  const WISH_REVEAL_AT = MESSAGE_ENTER_AT + 1.65;
   const SECONDS_PER_LINE = .85;
 
   function normalizeWish(value) {
@@ -55,16 +56,16 @@
     { at: 0, html: '<span class="code-comment">// Christmas Eve</span>' },
     { at: 0, html: '<span class="code-keyword">const</span> wish = readMessage();' },
     { at: 0, html: '' },
-    { at: 0, html: '<span class="code-keyword">const</span> light = traceSpiral();' },
-    { at: 0, html: '<span class="code-keyword">await</span> light.climb();' },
-    { at: 0, html: '<span class="code-keyword">const</span> dust = light.scatter();' },
-    { at: 0, html: '<span class="code-keyword">await</span> dust.formNebula();' },
+    { at: 0, html: '<span class="code-keyword">const</span> turns = 5.4;' },
+    { at: 0, html: '<span class="code-keyword">const</span> strands = 3;' },
+    { at: 0, html: '<span class="code-keyword">const</span> dust = scatter(4000);' },
+    { at: 0, html: '<span class="code-keyword">const</span> tree = pine(strands, turns);' },
     { at: 0, html: '' },
-    { at: 4.5, html: 'tree.formFrom(dust);' },
-    { at: 6.2, html: '<span class="code-keyword">await</span> tree.branches.grow();' },
-    { at: 8.6, html: '<span class="code-keyword">await</span> tree.ribbon.spiral();' },
-    { at: 10.4, html: 'tree.tip = heart(dust);' },
-    { at: 11.9, html: 'write(<span class="code-string">"Merry Christmas"</span>);' }
+    { at: .15, html: 'ground.rings(16);' },
+    { at: VORTEX, html: 'tree.riseFrom(dust);' },
+    { at: METEOR, html: 'meteor.flyTo(tree.tip);' },
+    { at: IMPACT, html: 'tree.tip.igniteStar();' },
+    { at: MESSAGE_ENTER_AT, html: 'write(<span class="code-string">"Merry Christmas"</span>);' }
   ];
   codeLines.innerHTML = code.map(line => `<li>${line.html || '&nbsp;'}</li>`).join('');
   const lineNodes = Array.from(codeLines.children);
