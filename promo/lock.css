@@ -1,0 +1,29 @@
+* { box-sizing: border-box; }
+html { color-scheme: dark; }
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #f6f5ff;
+  background: radial-gradient(ellipse at 50% 20%, #20162d, #080715 72%);
+  font: 16px/1.55 system-ui, sans-serif;
+}
+body[data-theme="polar"] { background: radial-gradient(ellipse at 50% 18%, #123646, #050e1c 72%); }
+main { width: min(100%, 340px); }
+h1 { margin: 0 0 22px; font-size: 27px; }
+form { display: grid; gap: 10px; }
+label { color: #ddd9ee; }
+input, button {
+  min-height: 48px;
+  width: 100%;
+  border: 1px solid #a7a5c680;
+  border-radius: 10px;
+  font: inherit;
+}
+input { padding: 9px 13px; background: #ffffff0e; }
+button { color: #190e25; background: #f4c9df; font-weight: 650; cursor: pointer; }
+[data-theme="polar"] button { color: #062233; background: #bcecff; }
+button:disabled { opacity: .7; cursor: wait; }
+#unlock-status { min-height: 24px; color: #e7e4f4; }
