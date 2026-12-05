@@ -60,7 +60,7 @@ body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, s
   font: 400 1em "Cinzel Decorative", "Times New Roman", serif; white-space: nowrap;
   letter-spacing: .035em; word-spacing: .08em; text-shadow: 0 0 12px #8eb8eb62;
 }
-.greeting-zh { font-size: .75em; overflow-wrap: anywhere; }
+.greeting-zh { font-size: .85em; overflow-wrap: anywhere; }
 .quote {
   margin: 0 0 1.05em; font-size: 18px; font-size: clamp(16px,5.45cqi,21px);
   line-height: 1.65; letter-spacing: .02em; color: #fff;
@@ -93,12 +93,11 @@ body { margin: 0; color: #edf3ff; font-family: Starlight, "Songti SC", SimSun, s
   .swimming :is(.ink, code) {
     animation: write-in var(--duration,1.15s) var(--at,0s) linear both;
   }
-  .swimming .greeting .ink { animation-name: reveal-greeting; }
+  .swimming .greeting .ink { animation-name: final-line; }
   .swimming .signature { animation: final-line 1s var(--at,15.7s) both; }
   .swimming.asleep :is(.ink,code,.signature) { animation-play-state: paused; }
 }
 @keyframes write-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes reveal-greeting { from { clip-path: inset(-.25em 105% -.25em -.25em); } to { clip-path: inset(-.25em); } }
 @keyframes final-line { from { opacity: 0; } to { opacity: 1; } }
 @media (max-aspect-ratio: 1/1) {
   .spread { max-width: 680px; grid-template-columns: minmax(0,1fr); align-content: center; gap: 0; padding: 7svh 0 2.1svh; }

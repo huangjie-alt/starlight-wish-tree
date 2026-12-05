@@ -1,6 +1,18 @@
 (() => {
   'use strict';
-  const recipient = new URLSearchParams(location.hash.slice(1)).get('to')?.trim();
+  function recipientFromLink() {
+    const legacyName = new URLSearchParams(location.hash.slice(1)).get('to')?.trim();
+    const card = new URLSearchParams(location.search).get('card');
+    if (!card || !/^[A-Za-z0-9_-]{1,128}$/.test(card)) return legacyName;
+    try {
+      const encoded = card.replace(/-/g,'+').replace(/_/g,'/');
+      const bytes = Uint8Array.from(atob(encoded),char=>char.charCodeAt(0));
+      return new TextDecoder('utf-8',{fatal:true}).decode(bytes).trim() || legacyName;
+    } catch {
+      return legacyName;
+    }
+  }
+  const recipient = recipientFromLink();
   if (recipient) {
     const name = Array.from(recipient).slice(0,24).join('');
     const dedication = document.querySelector('.greeting-zh');
