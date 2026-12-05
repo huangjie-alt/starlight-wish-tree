@@ -39,6 +39,73 @@
     return 1 + .12 * fade * fade * (3 - 2 * fade) * wave * wave;
   }
 
+  function makeBoughSampler(seed) {
+    // Foliage has its own random sequence so adjusting a twig cannot move the snow or sky.
+    let state = (seed ^ 0x9e3779b9) >>> 0;
+    const random = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    const branches = [];
+    for (let tier = 0; tier < 8; tier++) {
+      const level = .16 + tier * .115;
+      const count = Math.round(14 - 1.25 * tier);
+      const turn = tier * 2.399963 + random() * .22;
+      for (let j = 0; j < count; j++) {
+        const bearing = turn + (j + .18 * (random() - .5)) * TAU / count;
+        const drop = (.105 - tier * .0083) * (.92 + .18 * random());
+        const reach = .48 + .08 * random();
+        const sweep = (random() - .5) * .28;
+        const crossing = (1 - .61) / reach;
+        const crossingHeight = level - drop * (.30 * crossing + .70 * crossing ** 2);
+        // Nudge the branch vertically so its spine emerges between two turns of the ribbon.
+        const gap = TAU / STRANDS;
+        const delta = (bearing + sweep * crossing ** 2 - crossingHeight * TURNS * TAU) / gap - .5;
+        const root = level + (delta - Math.round(delta)) * gap / (TURNS * TAU);
+        const branch = {root, drop, reach, sweep, bearing, width: .78 * TAU / count};
+        // Longer lower branches contain more needles.
+        for (let copy = 0; copy < Math.ceil(3 * (1 - level)) + 1; copy++) branches.push(branch);
+      }
+    }
+
+    return function sampleBough() {
+      const branch = branches[Math.floor(random() * branches.length)];
+      let distance = random();
+      let fan = 0;
+      let lift = 0;
+      let needleTip = 0;
+      // The central stem carries ten paired side shoots. Each side shoot carries
+      // smaller, paired needles; all three scales meet at exactly the same attachment point.
+      if (random() > .12) {
+        const joint = .075 + Math.floor(random() * 10) * .10;
+        const side = random() < .5 ? -1 : 1;
+        const length = Math.min(1 - joint, .29 * (1 - joint) + .055);
+        const taper = Math.sqrt(1 - joint);
+        let along = random();
+        if (random() > .23) {
+          along = (.4 + Math.floor(random() * 7)) / 7.7;
+          needleTip = random();
+          const sideOfShoot = random() < .5 ? -1 : 1;
+          const needle = needleTip * (1 - .57 * along) * taper;
+          along += needle * .15;
+          fan = sideOfShoot * branch.width * needle * .17;
+          lift = (.01 + .032 * (1 - branch.root)) * needle *
+            (sideOfShoot > 0 ? 1 : -.68);
+        }
+        distance = joint + length * along;
+        fan += side * branch.width * .53 * taper * along;
+        lift += branch.drop * taper * (.24 * Math.sin(Math.PI * along) + .19 * side * along);
+      }
+      const h = Math.max(.01, Math.min(.995, branch.root -
+        branch.drop * (.30 * distance + .70 * distance ** 2) + lift + (random() - .5) * .0022));
+      const angle = branch.bearing + branch.sweep * distance ** 2 + fan + (random() - .5) * .008;
+      const shell = 1 + .14 * Math.sin(h * TURNS * TIERS * .9);
+      const radius = shell * (.61 + branch.reach * distance + (random() - .5) * .008);
+      const frost = .62 * distance + .28 * needleTip + .22 * random();
+      return {h, angle, radius, color: current[frost > .84 ? 3 : frost > .57 ? 2 : frost > .33 ? 1 : 0]};
+    };
+  }
+
   function build(seed = 0x4e6f656c) {
     let state = seed >>> 0;
     function random() {
@@ -89,11 +156,12 @@
       const phase = i * TAU / 23;
       return {phase, winding: 8.5 + 2.2 * Math.cos(phase * 3)};
     });
+    const sampleBough = makeBoughSampler(seed);
     let sceneryState;
     let coreCount = 0;
     let leakSeedStart = CURRENT_SEED_COUNT;
     for (let i = 0; i < CURRENT_SEED_COUNT; ++i) {
-      const h = 1 - (1 - random()) ** 0.64;
+      let h = 1 - (1 - random()) ** 0.64;
       const {phase, winding} = streams[i % streams.length];
       let angle = phase + h * winding + .45 * Math.sin(8 * h + phase) + between(-.095, .095);
       let radius = .65 + .115 * Math.sin(4 * h + phase * 5) + between(-.048, .048);
@@ -101,26 +169,16 @@
         angle = random() * TAU;
         radius = between(.2, .84);
       }
-      // A tiny group follows the midpoint between two strands for a short
-      // section. Only the middle of each tuft reaches the silhouette.
-      const band = h < .32 ? 0 : h < .565 ? 1 : 2;
-      const center = band === 0 ? .20 : band === 1 ? .44 : .69;
-      const distance = (h - center) / .042;
-      const isWisp = i % 61 === 0 && Math.abs(distance) < 1;
-      if (isWisp) {
-        const fringe = Math.sin(i * 2.399963);
-        const taper = 1 - distance * distance;
-        angle = TAU * (h * TURNS + (band + .5) / STRANDS) + .033 * fringe + .09 * distance;
-        const envelope = 1 + .14 * Math.sin(h * TURNS * TIERS * .9);
-        radius = envelope * (.77 + .163 * taper + .003 * fringe);
-      }
-      const row = isWisp ? --leakSeedStart : coreCount++;
+      const bough = i % 5 === 0 ? sampleBough() : null;
+      if (bough) ({h, angle, radius} = bough);
+      const row = bough ? --leakSeedStart : coreCount++;
       const offset = row * CURRENT_STRIDE;
       currents[offset] = profile(h) * radius;
       currents[offset + 1] = angle;
       currents[offset + 2] = h * HEIGHT;
       currents[offset + 3] = pick(sizes);
-      const color = shade(current, dustWeights);
+      const dustColor = shade(current, dustWeights);
+      const color = bough ? bough.color : dustColor;
       currents[offset + 4] = color[0] / 255;
       currents[offset + 5] = color[1] / 255;
       currents[offset + 6] = color[2] / 255;

@@ -22,11 +22,14 @@
   }
 
   // Projecting four million overlapping dots in JS stalls mobile browsers.
-  // Bin their 3D resting positions once, before rotation. Keep the thin wisps
-  // individually addressable so they can move independently of the canopy.
+  // Bin their 3D resting positions once. Boughs and interior currents can
+  // occupy the same cell, but need separate samples for their different motion.
   function prepareCurrents(seeds, leakSeedStart) {
     const cell = 2.5;
-    const half = Math.ceil(RADIUS * 1.25 / cell);
+    let maxRadius = 0;
+    for (let i = 0; i < seeds.length; i += CURRENT_STRIDE) maxRadius = Math.max(maxRadius, seeds[i]);
+    const widestVariant = Math.max(...CURRENT_VARIANTS.map(v => v.radial));
+    const half = Math.ceil(maxRadius * widestVariant / cell);
     const width = half * 2 + 1;
     const cells = new Uint32Array(width * width * (Math.ceil(HEIGHT / cell) + 1));
     let data = new Float32Array(120000 * CURRENT_STRIDE);
@@ -35,8 +38,10 @@
       ...v, c: Math.cos(v.angle) * v.radial, s: Math.sin(v.angle) * v.radial
     }));
     for (let i = 0; i < seeds.length; i += CURRENT_STRIDE) {
-      const isWisp = i >= leakSeedStart * CURRENT_STRIDE;
-      if (i === leakSeedStart * CURRENT_STRIDE) wispOffset = used;
+      if (i === leakSeedStart * CURRENT_STRIDE) {
+        wispOffset = used;
+        cells.fill(0);
+      }
       const azimuth = seeds[i + 1], y = seeds[i + 2], h = y / HEIGHT;
       const x = seeds[i] * Math.cos(azimuth), z = seeds[i] * Math.sin(azimuth);
       const rgb = Math.round(seeds[i + 4] * 255) << 16 |
@@ -46,7 +51,7 @@
         const py = y + v.lift * 4 * h * (1 - h);
         const key = (Math.floor(py / cell) * width + half + Math.floor(pz / cell)) * width +
           half + Math.floor(px / cell);
-        if (!isWisp && cells[key]) {
+        if (cells[key]) {
           const slot = cells[key] - 1;
           const count = ++data[slot + 6];
           data[slot] += (px - data[slot]) / count;
@@ -59,7 +64,7 @@
           larger.set(data);
           data = larger;
         }
-        if (!isWisp) cells[key] = used + 1;
+        cells[key] = used + 1;
         data[used] = px;
         data[used + 1] = pz;
         data[used + 2] = py;
@@ -101,6 +106,7 @@
       this.wispOffset = prepared.wispOffset;
       this.shimmer = new Float32Array(256);
       this.pulse = new Float32Array(HEIGHT + 1);
+      this.boughSpread = new Float32Array(HEIGHT + 1);
       this.assemblyEnds = 0;
       for (let i = 0; i < this.currents.length; i += CURRENT_STRIDE) {
         this.assemblyEnds = Math.max(this.assemblyEnds, this.currents[i + 7] + 1 / this.currents[i + 8] + .35);
@@ -232,7 +238,7 @@
       if (t < window.WishPostModel.VORTEX) return;
       const yaw = spin(t) - Math.max(0, t - IMPACT) * .10;
       let c = Math.cos(yaw), s = Math.sin(yaw);
-      const {currents, pixels, depthBuffer, shimmer, pulse, w, h} = this;
+      const {currents, pixels, depthBuffer, shimmer, pulse, boughSpread, w, h} = this;
       for (let i = 0; i < shimmer.length; i++) {
         const crest = .5 + .5 * Math.cos(i * tau / 256 - t * 1.8);
         shimmer[i] = .35 + .5 * crest * crest;
@@ -245,6 +251,9 @@
           pulse[y] = 1 + 1.3 * Math.exp(-.5 * offset * offset);
         }
       }
+      // The radial wave varies smoothly with height. Reuse its result across
+      // all the needle clusters at each height rather than evaluating sin per dot.
+      for (let y = 0; y < boughSpread.length; y++) boughSpread[y] = leakScale(t, y);
       const forming = t < this.assemblyEnds;
       const pixelProjection = this.scale * cameraDistance;
       for (let i = 0; i < currents.length; i += CURRENT_STRIDE) {
@@ -253,7 +262,7 @@
           if (i === this.wispOffset) {
             c = Math.cos(spin(t)); s = Math.sin(spin(t));
           }
-          const spread = leakScale(t, y);
+          const spread = boughSpread[Math.round(y)];
           x *= spread; z *= spread;
         }
         let fresh = 0;
@@ -274,20 +283,27 @@
             fresh = 153 * clamp(1 - (elapsed - 1 / currents[i + 8]) / .35);
           }
         }
-        const rotatedZ = z * c - x * s;
+        const rotatedX = x * c + z * s, rotatedZ = z * c - x * s;
         const depth = -(y * pitchSin + rotatedZ * pitchCos);
         const projection = pixelProjection / (cameraDistance - depth);
-        const px = (w * .5 + (x * c + z * s) * projection) | 0;
+        const px = (w * .5 + rotatedX * projection) | 0;
         const py = (h * .5 - (y * pitchCos - rotatedZ * pitchSin - HEIGHT * .42) * projection) | 0;
         if (px < 0 || px >= w || py < 0 || py >= h) continue;
         const index = py * w + px;
         if (depth < depthBuffer[index]) continue;
         depthBuffer[index] = depth;
         let light = .42 + .85 * clamp(.5 + depth / (2.7 * RADIUS));
+        let alpha = shimmer[currents[i + 5]] * currents[i + 6];
+        if (i >= this.wispOffset) {
+          const extent = Math.max(5, RADIUS * (1 - currents[i + 2] / HEIGHT));
+          const facing = Math.max(-1, Math.min(1, (-rotatedX - .45 * rotatedZ) / extent));
+          light *= .98 + .16 * facing;
+          alpha *= 1.18;
+        }
         if (wave) light *= pulse[currents[i + 2] | 0];
         const rgb = currents[i + 4] | 0;
         pixels[index] = rgba(((rgb >> 16) + fresh) * light, (((rgb >> 8) & 255) + fresh) * light,
-          ((rgb & 255) + fresh) * light, Math.min(1, shimmer[currents[i + 5]] * currents[i + 6]));
+          ((rgb & 255) + fresh) * light, Math.min(1, alpha));
       }
     }
 

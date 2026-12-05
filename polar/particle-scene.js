@@ -6,7 +6,7 @@
   const { HEIGHT, RADIUS, METEOR, IMPACT, CURRENT_STRIDE: STRIDE, CURRENT_VARIANTS } = window.WishPostModel;
   const PITCH = -0.12;
   const CAMERA = 2.6 * HEIGHT;
-  const layers = { sky: 0, world: 1, meteor: 2, wave: 3, star: 4, halo: 5, currents: 6 };
+  const layers = { sky: 0, world: 1, meteor: 2, wave: 3, star: 4, halo: 5, currents: 6, boughs: 7 };
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
   const vertexSource = `
@@ -52,8 +52,8 @@
         pos = (aPoint.xy - 0.5) * vec2(uViewport.x, -uViewport.y);
         alpha = aTiming.x * clamp(uTime / 0.9, 0.0, 1.0);
         depth = 0.0;
-      } else if (uLayer == 1.0 || uLayer == 6.0) {
-        bool current = uLayer == 6.0;
+      } else if (uLayer == 1.0 || uLayer >= 6.0) {
+        bool current = uLayer >= 6.0;
         float age = uTime - aTiming.x;
         float targetY = aPoint.z;
         if (current) {
@@ -102,6 +102,14 @@
         if (current) {
           float crest = 1.0 - abs(fract(aPoint.z * 0.009 + aPoint.x * 0.002 - uTime * 0.28) * 2.0 - 1.0);
           alpha *= 0.20 + 0.45 * smoothstep(0.18, 0.92, crest);
+          if (uLayer == 7.0) {
+            // Frost catches light on the same side of the scene as each
+            // branch turns, giving overlapping fans distinct light and shade.
+            float extent = max(5.0, RADIUS * (1.0 - targetY / HEIGHT));
+            float facing = clamp((-plane.x - 0.45 * plane.y) / extent, -1.0, 1.0);
+            color *= 0.98 + 0.16 * facing;
+            alpha *= 1.18;
+          }
         } else if (aPoint.z < 0.0) {
           alpha *= 0.75;
         }
@@ -339,10 +347,10 @@
       if (this.time >= window.WishPostModel.VORTEX) {
         gl.uniform1f(uniforms.uLayer, layers.currents);
         this.drawCurrents(this.ranges.currents, currentYaw, 0);
-        // These few threads pass through the spaces in the outer helix. Match
-        // its rotation so their slight radial excursion stays centered on a gap.
+        // The fans of needles keep their bearings relative to the ribbon.
         const progress = clamp((this.time - IMPACT) / 1.1, 0, 1);
         const amplitude = 0.12 * progress * progress * (3 - 2 * progress);
+        gl.uniform1f(uniforms.uLayer, layers.boughs);
         this.drawCurrents(this.ranges.wisps, -this.rotation, amplitude);
       }
       draw('world');
