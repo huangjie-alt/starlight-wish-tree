@@ -2,11 +2,11 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="写下祝福，看粉紫星尘汇聚成圣诞树。" />
     <title>写给你的星光圣诞树</title>
-    <link rel="stylesheet" href="./style.css?v=20261205-v10" />
+    <link rel="stylesheet" href="./style.css?v=mobile-intro" />
   </head>
   <body>
     <main class="screen" aria-label="星光圣诞树">
@@ -24,47 +24,47 @@
           <p class="wish-caption" id="wishCaption" hidden></p>
           <p class="message-panel__sign" id="messageSign">愿星光照亮这个冬天 ✦</p>
         </aside>
-        <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
-          <div class="welcome__glow" aria-hidden="true"></div>
-          <div class="welcome__content">
-            <p class="eyebrow">一份会发光的心意</p>
-            <h1 id="welcomeTitle">把想说的话<br />写进星光里</h1>
-            <p class="intro">写下一句祝福，看粉紫星尘在黑夜里汇聚成圣诞树，再把这份心意送给 TA。</p>
-            <p class="landscape-hint">手机端请横屏观看</p>
-            <form id="wishForm" class="wish-form">
-              <label for="wishInput">想对 TA 说的话</label>
-              <textarea id="wishInput" name="wish" maxlength="60" rows="3" placeholder="写下你想说的祝福" required>圣诞快乐！
+        <button class="finish-button" id="finishButton" type="button" hidden>完成 · 生成链接</button>
+      </div>
+      <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
+        <div class="welcome__glow" aria-hidden="true"></div>
+        <div class="welcome__content">
+          <p class="eyebrow">一份会发光的心意</p>
+          <h1 id="welcomeTitle">把想说的话<br />写进星光里</h1>
+          <p class="intro">写下一句祝福，看粉紫星尘在黑夜里汇聚成圣诞树，再把这份心意送给 TA。</p>
+          <p class="landscape-hint">手机端请横屏观看。竖屏锁定时，点亮后向左横握手机即可。</p>
+          <form id="wishForm" class="wish-form">
+            <label for="wishInput">想对 TA 说的话</label>
+            <textarea id="wishInput" name="wish" maxlength="60" rows="3" placeholder="写下你想说的祝福" required>圣诞快乐！
 但愿这个冬天，爱与好运同在，
 在无法预料的未来里，我们平安就好。
 祝眉目舒展，顺问冬安。</textarea>
-              <div class="wish-form__footer">
-                <span id="wishCount" aria-live="polite">50 / 60</span>
-                <button class="primary-button" type="submit">开始点亮</button>
-              </div>
-            </form>
-          </div>
-        </section>
-        <button class="finish-button" id="finishButton" type="button" hidden>完成 · 生成链接</button>
-        <section class="share-panel" id="sharePanel" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
-          <div class="share-panel__card">
-            <p class="eyebrow">这份星光已经写好</p>
-            <h2 id="shareTitle">把圣诞树送给 TA</h2>
-            <p>对方打开链接，就会看见你写下的祝福和圣诞树。</p>
-            <label for="shareLink">专属链接</label>
-            <input id="shareLink" type="text" readonly />
-            <div class="share-panel__actions">
-              <button class="secondary-button" id="closeShare" type="button">继续观看</button>
-              <button class="primary-button" id="copyLink" type="button">复制链接</button>
+            <div class="wish-form__footer">
+              <span id="wishCount" aria-live="polite">50 / 60</span>
+              <button class="primary-button" type="submit">开始点亮</button>
             </div>
-            <p class="share-status" id="shareStatus" role="status"></p>
+          </form>
+        </div>
+      </section>
+      <section class="share-panel" id="sharePanel" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
+        <div class="share-panel__card">
+          <p class="eyebrow">这份星光已经写好</p>
+          <h2 id="shareTitle">把圣诞树送给 TA</h2>
+          <p>对方打开链接后，点亮圣诞树就能看见你的祝福。</p>
+          <label for="shareLink">专属链接</label>
+          <input id="shareLink" type="text" readonly />
+          <div class="share-panel__actions">
+            <button class="secondary-button" id="closeShare" type="button">继续观看</button>
+            <button class="primary-button" id="copyLink" type="button">复制链接</button>
           </div>
-        </section>
-      </div>
+          <p class="share-status" id="shareStatus" role="status"></p>
+        </div>
+      </section>
       <p class="sr-only">输入祝福语后点开始，粉紫星尘会盘旋汇聚成圣诞树，祝福语逐行出现在右侧。完成后可复制分享链接。</p>
     </main>
     <script src="./post-model.js?v=post1"></script>
     <script src="./particle-scene.js?v=post1"></script>
     <script src="./canvas-scene.js?v=post1"></script>
-    <script src="./app.js?v=post1"></script>
+    <script src="./app.js?v=mobile-intro"></script>
   </body>
 </html>

@@ -20,7 +20,6 @@
   const closeShare = document.getElementById('closeShare');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sharedWish = normalizeWish(new URLSearchParams(window.location.search).get('wish'));
-  const isShared = Boolean(sharedWish);
   const SHARE_URL = 'https://huangjie-alt.github.io/starlight-wish-tree/';
   let renderer;
   let wish = '';
@@ -82,15 +81,23 @@
     lastCodeIndex = active;
   }
 
+  let drawWidth, drawHeight, drawDpr;
   function resize() {
-    const rect = stage.getBoundingClientRect();
-    renderer?.resize(Math.max(1, rect.width), Math.max(1, rect.height),
-      Math.min(window.devicePixelRatio || 1, 2));
+    // A portrait phone may rotate this element in CSS. The canvas draws in
+    // the stage's local axes, before that transform is applied.
+    const width = Math.max(1, stage.clientWidth), height = Math.max(1, stage.clientHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!renderer || (width === drawWidth && height === drawHeight && dpr === drawDpr)) return;
+    renderer.resize(width, height, dpr);
+    drawWidth = width;
+    drawHeight = height;
+    drawDpr = dpr;
   }
 
   function startWish(value) {
     wish = normalizeWish(value);
-    if (!wish) return;
+    if (!wish || started) return;
+    wishInput.blur();
     wishCaption.innerHTML = '';
     wishLineNodes = splitWishLines(wish).map(line => {
       const element = document.createElement('span');
@@ -101,21 +108,22 @@
     });
     wishCaption.hidden = false;
     welcome.hidden = true;
+    stage.classList.add('is-playing');
     codePanel.hidden = false;
     messagePanel.hidden = false;
     messagePanel.classList.remove('is-visible');
     messageSign.classList.remove('is-visible');
     finishButton.hidden = true;
     started = true;
+    resize();
     renderer.start();
     if (reducedMotion) renderer.setReducedMotion(true);
-    wishInput.blur();
     if (reducedMotion) {
       updateCode(20);
       messagePanel.classList.add('is-visible');
       wishLineNodes.forEach(line => line.classList.add('is-visible'));
       messageSign.classList.add('is-visible');
-      if (!isShared) finishButton.hidden = false;
+      if (wish !== sharedWish) finishButton.hidden = false;
     }
   }
 
@@ -139,11 +147,15 @@
       const signAt = WISH_REVEAL_AT + Math.max(0, wishLineNodes.length - 1) * SECONDS_PER_LINE + 1;
       if (time >= signAt) messageSign.classList.add('is-visible');
       const finishedAt = signAt + 1.1;
-      if (!isShared && time >= finishedAt) finishButton.hidden = false;
+      if (wish !== sharedWish && time >= finishedAt) finishButton.hidden = false;
     }
     requestAnimationFrame(frame);
   }
 
+  if (sharedWish) {
+    wishInput.value = sharedWish;
+    welcome.querySelector('.intro').textContent = '这份祝福送给你。可以直接点亮，也可以改写后送给朋友。';
+  }
   wishInput.addEventListener('input', () => {
     wishCount.textContent = `${[...wishInput.value].length} / 60`;
   });
@@ -166,7 +178,7 @@
     } catch {
       shareLink.focus();
       shareLink.select();
-      shareStatus.textContent = '已选中链接，按 Ctrl+C 复制。';
+      shareStatus.textContent = '链接已选中，可使用设备的复制功能。';
     }
   });
   closeShare.addEventListener('click', () => {
@@ -180,6 +192,7 @@
     }
   });
   window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new window.ResizeObserver(resize).observe(stage);
 
   try {
     try {
@@ -193,7 +206,6 @@
     if (!renderer?.available) renderer = new window.CanvasParticleScene(sceneCanvas);
     if (!renderer.available) throw new Error('Canvas renderer is unavailable');
     resize();
-    if (isShared) startWish(sharedWish);
     requestAnimationFrame(frame);
   } catch (error) {
     console.error(error);

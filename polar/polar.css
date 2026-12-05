@@ -143,7 +143,7 @@
 .share-panel { background: rgba(1,8,17,.76); }
 .share-panel .share-status { color: #c8eaf7; }
 
-@media (max-width: 700px) and (orientation: portrait) {
+@media (orientation: portrait) and (any-pointer: coarse), (orientation: portrait) and (max-width: 700px) and (hover: none) {
   .welcome {
     background: linear-gradient(to bottom, rgba(2,8,16,.12), rgba(2,8,16,.8) 50%, var(--night)),
       url("./aurora.webp") center top / auto 65% no-repeat, var(--night);
